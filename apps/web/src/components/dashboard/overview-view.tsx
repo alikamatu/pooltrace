@@ -141,7 +141,7 @@ export function OverviewView() {
           {formatUsd(data.thresholds.volume24hUsd)}, and 24h transactions ≥{' '}
           {formatCount(data.thresholds.transactions24h)}.{' '}
           <Link
-            href="/methodology"
+            href="/app/methodology"
             className="text-ink underline decoration-border-strong underline-offset-2 hover:decoration-ink"
           >
             Methodology

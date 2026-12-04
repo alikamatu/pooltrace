@@ -50,14 +50,17 @@ PoolTrace is **not** a trading terminal, token-promotion site, price-prediction 
 - **Live demo:** _Pending deployment (planned for MVP completion)_
 - **Demo video (<= 3 min):** _Pending recording (planned after live deployment)_
 
+The public site is `/` (product, how it works, preview, about). The research app lives under `/app`.
+
 Screenshots will be added under `screenshots/` once the web routes are built from validated live data:
 
 | Screen | Route | Planned screenshot |
 | --- | --- | --- |
-| Market Overview | `/` | `screenshots/overview.png` |
-| Pool Explorer | `/pools` | `screenshots/pool-explorer.png` |
-| Pool Detail | `/pools/[network]/[address]` | `screenshots/pool-detail.png` |
-| Analytics | `/analytics` | `screenshots/analytics.png` |
+| Public site | `/` | `screenshots/home.png` |
+| Market Overview | `/app` | `screenshots/overview.png` |
+| Pool Explorer | `/app/pools` | `screenshots/pool-explorer.png` |
+| Pool Detail | `/app/pools/[network]/[address]` | `screenshots/pool-detail.png` |
+| Analytics | `/app/analytics` | `screenshots/analytics.png` |
 
 ---
 
@@ -70,12 +73,13 @@ Screenshots will be added under `screenshots/` once the web routes are built fro
 - **Immutable market snapshots** — periodically captures reserve, volume, price, and transaction observations with UTC `observed_at` timestamps.
 - **Liquidity event ingestion** — cursor-paginated, idempotently deduplicated LP add/remove event tracking for supported DEXs.
 - **Historical OHLCV candles** — daily (and optional additional timeframe) USD price and trading-volume series.
+- **Public site (`/`, `/product`, `/how-it-works`, `/preview`, `/about`)** — marketing pages for the research question, method, and an illustrative sample book. Live figures are not shown there.
 - **Five focused research screens:**
-  - **Market Overview (`/`)** — tracked pools, classifiable counts, 7d+ and 30d+ activity rates, observed reserve totals, LP event flows, and freshness metadata.
-  - **Pool Explorer (`/pools`)** — server-side paginated, sortable, filterable pool screener.
-  - **Pool Detail (`/pools/[network]/[address]`)** — pool identity, token addresses, current metrics, OHLCV chart, snapshot history, LP events, and Solana explorer links.
-  - **Analytics (`/analytics`)** — age-based activity cohorts, weekly creation cohorts, LP event flows, and DEX comparison with sample sizes and coverage disclosures.
-  - **Methodology (`/methodology`)** — metric formulas, configurable thresholds, coverage caveats, refresh cadence, and CoinGecko attribution.
+  - **Market Overview (`/app`)** — tracked pools, classifiable counts, 7d+ and 30d+ activity rates, observed reserve totals, LP event flows, and freshness metadata.
+  - **Pool Explorer (`/app/pools`)** — server-side paginated, sortable, filterable pool screener.
+  - **Pool Detail (`/app/pools/[network]/[address]`)** — pool identity, token addresses, current metrics, OHLCV chart, snapshot history, LP events, and Solana explorer links.
+  - **Analytics (`/app/analytics`)** — age-based activity cohorts, weekly creation cohorts, LP event flows, and DEX comparison with sample sizes and coverage disclosures.
+  - **Methodology (`/app/methodology`)** — metric formulas, configurable thresholds, coverage caveats, refresh cadence, and CoinGecko attribution.
 
 ---
 

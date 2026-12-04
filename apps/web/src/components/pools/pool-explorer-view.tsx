@@ -399,7 +399,7 @@ export function PoolExplorerView() {
         ) : null}
       </div>
 
-      <section className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="overflow-hidden rounded-lg border border-border bg-surface-raised">
         {poolsQuery.isLoading ? (
           <TableSkeleton />
         ) : poolsQuery.isError ? (

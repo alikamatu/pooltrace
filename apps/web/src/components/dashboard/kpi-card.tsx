@@ -13,7 +13,7 @@ export function KpiCard({
     tone === 'accent' ? 'text-accent' : tone === 'danger' ? 'text-danger' : 'text-ink';
 
   return (
-    <div className="flex h-full flex-col rounded-lg border border-border bg-white px-4 py-3">
+    <div className="flex h-full flex-col rounded-lg border border-border bg-surface-raised px-4 py-3">
       <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
         {label}
       </p>

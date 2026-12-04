@@ -1,21 +1,28 @@
 import Link from 'next/link';
+import { Mark } from '../components/marketing/mark';
 
 export default function NotFound() {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center px-4 py-16 text-center">
-      <img src="/logo/mark.svg" alt="" width={36} height={36} className="size-9" />
-      <h1 className="mt-4 text-[20px] font-medium tracking-[-0.02em] text-ink">
-        Page not found
-      </h1>
-      <p className="mt-1 text-[13px] leading-5 text-muted">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 text-center text-ink">
+      <Mark className="size-12" />
+      <h1 className="mt-5 text-[22px] font-medium tracking-[-0.03em]">Page not found</h1>
+      <p className="mt-2 max-w-sm text-[14px] leading-6 text-muted">
         That route is not part of PoolTrace.
       </p>
-      <Link
-        href="/"
-        className="mt-4 inline-flex h-8 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:bg-accent-hover"
-      >
-        Back to overview
-      </Link>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <Link
+          href="/"
+          className="inline-flex h-9 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:bg-accent-hover"
+        >
+          Back to PoolTrace
+        </Link>
+        <Link
+          href="/app"
+          className="inline-flex h-9 items-center rounded-md border border-border px-3 text-[13px] font-medium text-ink hover:bg-surface"
+        >
+          Open app
+        </Link>
+      </div>
     </div>
   );
 }
