@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Dex {
+  id                      String   @id @default(uuid()) @db.Uuid
+  networkId               String   @map("network_id")
+  dexId                   String   @map("dex_id")
+  name                    String
+  supportsLiquidityEvents Boolean  @default(false) @map("supports_liquidity_events")
+  lastSyncedAt            DateTime @map("last_synced_at") @db.Timestamptz(6)
+  rawPayload              Json     @map("raw_payload") @db.JsonB
+
+  pools Pool[]
+
+  @@unique([networkId, dexId])
+  @@map("dexes")
+}
+
+model Token {
+  id         String  @id @default(uuid()) @db.Uuid
+  networkId  String  @map("network_id")
+  address    String
+  name       String?
+  symbol     String?
+  decimals   Int?
+  imageUrl   String? @map("image_url")
+  rawPayload Json    @map("raw_payload") @db.JsonB
+
+  basePools  Pool[] @relation("PoolBaseToken")
+  quotePools Pool[] @relation("PoolQuoteToken")
+
+  @@unique([networkId, address])
+  @@map("tokens")
+}
+
+model Pool {
+  id                   String    @id @default(uuid()) @db.Uuid
+  networkId            String    @map("network_id")
+  address              String
+  dexId                String    @map("dex_id")
+  name                 String?
+  baseTokenId          String?   @map("base_token_id") @db.Uuid
+  quoteTokenId         String?   @map("quote_token_id") @db.Uuid
+  poolCreatedAt        DateTime? @map("pool_created_at") @db.Timestamptz(6)
+  firstSeenAt          DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt           DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  eventCoverageStartAt DateTime? @map("event_coverage_start_at") @db.Timestamptz(6)
+  rawPayload           Json      @map("raw_payload") @db.JsonB
+
+  dex             Dex               @relation(fields: [networkId, dexId], references: [networkId, dexId], onDelete: Restrict)
+  baseToken       Token?            @relation("PoolBaseToken", fields: [baseTokenId], references: [id], onDelete: SetNull)
+  quoteToken      Token?            @relation("PoolQuoteToken", fields: [quoteTokenId], references: [id], onDelete: SetNull)
+  snapshots       PoolSnapshot[]
+  liquidityEvents LiquidityEvent[]
+  ohlcvCandles    PoolOhlcvCandle[]
+
+  @@unique([networkId, address])
+  @@index([dexId, poolCreatedAt(sort: Desc)])
+  @@map("pools")
+}
+
+model PoolSnapshot {
+  id                 String   @id @default(uuid()) @db.Uuid
+  poolId             String   @map("pool_id") @db.Uuid
+  observedAt         DateTime @map("observed_at") @db.Timestamptz(6)
+  reserveUsd         Decimal? @map("reserve_usd") @db.Decimal(30, 8)
+  fdvUsd             Decimal? @map("fdv_usd") @db.Decimal(30, 8)
+  marketCapUsd       Decimal? @map("market_cap_usd") @db.Decimal(30, 8)
+  baseTokenPriceUsd  Decimal? @map("base_token_price_usd") @db.Decimal(38, 18)
+  quoteTokenPriceUsd Decimal? @map("quote_token_price_usd") @db.Decimal(38, 18)
+  volume24hUsd       Decimal? @map("volume_24h_usd") @db.Decimal(30, 8)
+  buyCount24h        Int?     @map("buy_count_24h")
+  sellCount24h       Int?     @map("sell_count_24h")
+  buyers24h          Int?     @map("buyers_24h")
+  sellers24h         Int?     @map("sellers_24h")
+  rawPayload         Json     @map("raw_payload") @db.JsonB
+
+  pool Pool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+
+  @@unique([poolId, observedAt])
+  @@index([poolId, observedAt(sort: Desc)])
+  @@map("pool_snapshots")
+}
+
+model LiquidityEvent {
+  id                 String   @id @default(uuid()) @db.Uuid
+  eventFingerprint   String   @unique @map("event_fingerprint")
+  poolId             String   @map("pool_id") @db.Uuid
+  txHash             String?  @map("tx_hash")
+  txFromAddress      String?  @map("tx_from_address")
+  blockTimestamp     DateTime @map("block_timestamp") @db.Timestamptz(6)
+  kind               String
+  baseTokenAmount    Decimal? @map("base_token_amount") @db.Decimal(38, 18)
+  quoteTokenAmount   Decimal? @map("quote_token_amount") @db.Decimal(38, 18)
+  baseTokenPriceUsd  Decimal? @map("base_token_price_usd") @db.Decimal(38, 18)
+  quoteTokenPriceUsd Decimal? @map("quote_token_price_usd") @db.Decimal(38, 18)
+  volumeInUsd        Decimal? @map("volume_in_usd") @db.Decimal(30, 8)
+  rawPayload         Json     @map("raw_payload") @db.JsonB
+
+  pool Pool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+
+  @@index([poolId, blockTimestamp(sort: Desc)])
+  @@index([poolId, kind, blockTimestamp])
+  @@map("liquidity_events")
+}
+
+model PoolOhlcvCandle {
+  id         String   @id @default(uuid()) @db.Uuid
+  poolId     String   @map("pool_id") @db.Uuid
+  timeframe  String
+  candleTime DateTime @map("candle_time") @db.Timestamptz(6)
+  openUsd    Decimal  @map("open_usd") @db.Decimal(38, 18)
+  highUsd    Decimal  @map("high_usd") @db.Decimal(38, 18)
+  lowUsd     Decimal  @map("low_usd") @db.Decimal(38, 18)
+  closeUsd   Decimal  @map("close_usd") @db.Decimal(38, 18)
+  volumeUsd  Decimal  @map("volume_usd") @db.Decimal(30, 8)
+  rawPayload Json?    @map("raw_payload") @db.JsonB
+
+  pool Pool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+
+  @@unique([poolId, timeframe, candleTime])
+  @@index([poolId, timeframe, candleTime(sort: Desc)])
+  @@map("pool_ohlcv_candles")
+}
+
+enum SyncRunStatus {
+  running
+  succeeded
+  partial
+  failed
+}
+
+model SyncState {
+  id                String    @id @default(uuid()) @db.Uuid
+  resourceKey       String    @unique @map("resource_key")
+  nextCursor        String?   @map("next_cursor")
+  lastSuccessfulAt  DateTime? @map("last_successful_at") @db.Timestamptz(6)
+  lastAttemptedAt   DateTime? @map("last_attempted_at") @db.Timestamptz(6)
+  lastErrorCode     String?   @map("last_error_code")
+  lastErrorMessage  String?   @map("last_error_message")
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  runs SyncRun[]
+
+  @@map("sync_states")
+}
+
+model SyncRun {
+  id           String        @id @default(uuid()) @db.Uuid
+  syncStateId  String        @map("sync_state_id") @db.Uuid
+  status       SyncRunStatus
+  startedAt    DateTime      @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt      DateTime?     @map("ended_at") @db.Timestamptz(6)
+  apiRequests  Int           @default(0) @map("api_requests")
+  errorCode    String?       @map("error_code")
+  errorMessage String?       @map("error_message")
+
+  syncState SyncState @relation(fields: [syncStateId], references: [id], onDelete: Cascade)
+
+  @@index([syncStateId, startedAt(sort: Desc)])
+  @@map("sync_runs")
+}

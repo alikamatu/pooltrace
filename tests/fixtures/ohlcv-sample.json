@@ -1,0 +1,357 @@
+{
+  "fetchedAt": "2026-12-04T19:18:00.401Z",
+  "dailyReports": [
+    {
+      "target": {
+        "dexId": "pumpswap",
+        "name": "DEBT / SOL",
+        "address": "BkJV9zRCKfJkAbRDh7euGh9ZCopSUTZ3vpY2aCGSsFNc",
+        "poolCreatedAt": "2025-07-26T11:51:31Z",
+        "source": "Megafilter established pool (reserve_in_usd_desc)"
+      },
+      "endpoint": "/onchain/networks/solana/pools/BkJV9zRCKfJkAbRDh7euGh9ZCopSUTZ3vpY2aCGSsFNc/ohlcv/day",
+      "timeframe": "day",
+      "envelopeType": "ohlcv_request_response",
+      "meta": {
+        "base": {
+          "name": "DebtCoin",
+          "symbol": "DEBT",
+          "coingecko_coin_id": null,
+          "address": "3NuLRMZ9fZAfPRSYCwfTBepxgnFNTUoRRs7d8FX322Rw"
+        },
+        "quote": {
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "coingecko_coin_id": "wrapped-solana",
+          "address": "So11111111111111111111111111111111111111112"
+        }
+      },
+      "stats": {
+        "candleCount": 3,
+        "uniqueTimestamps": 3,
+        "duplicateTimestamps": 0,
+        "invalidTuple": 0,
+        "ohlcInvariantViolations": 0,
+        "negativeVolume": 0,
+        "timestampUnit": "seconds",
+        "order": "descending",
+        "earliestUtc": "2025-07-26T00:00:00.000Z",
+        "latestUtc": "2026-11-29T00:00:00.000Z",
+        "spanDays": 491,
+        "activeTradingDays": 3,
+        "totalVolumeUsd": 28157.91
+      },
+      "sampleFirst3": [
+        [
+          1795910400,
+          2786.0536719362926,
+          2786.0536719362926,
+          1.8724233153007066e-9,
+          1.8724233153007066e-9,
+          0.010593472722021331
+        ],
+        [
+          1795564800,
+          0.27729248688540775,
+          2786.0536719362926,
+          0.27729248688540775,
+          2786.0536719362926,
+          0.10714340171453418
+        ],
+        [
+          1753488000,
+          0.00003800204837098752,
+          0.27729248688540775,
+          0.00003771057612707957,
+          0.27729248688540775,
+          28157.79313005216
+        ]
+      ],
+      "sampleLast3": [
+        [
+          1795910400,
+          2786.0536719362926,
+          2786.0536719362926,
+          1.8724233153007066e-9,
+          1.8724233153007066e-9,
+          0.010593472722021331
+        ],
+        [
+          1795564800,
+          0.27729248688540775,
+          2786.0536719362926,
+          0.27729248688540775,
+          2786.0536719362926,
+          0.10714340171453418
+        ],
+        [
+          1753488000,
+          0.00003800204837098752,
+          0.27729248688540775,
+          0.00003771057612707957,
+          0.27729248688540775,
+          28157.79313005216
+        ]
+      ]
+    },
+    {
+      "target": {
+        "dexId": "meteora-damm-v2",
+        "name": "UBCT / SOL",
+        "address": "4KuCTvusVVRonbqYisVyx6uBR2aujZtMyKgryhhhiy9w",
+        "poolCreatedAt": "2026-05-16T21:39:49Z",
+        "source": "Megafilter established pool (reserve_in_usd_desc)"
+      },
+      "endpoint": "/onchain/networks/solana/pools/4KuCTvusVVRonbqYisVyx6uBR2aujZtMyKgryhhhiy9w/ohlcv/day",
+      "timeframe": "day",
+      "envelopeType": "ohlcv_request_response",
+      "meta": {
+        "base": {
+          "name": "United Bank Chain Token",
+          "symbol": "UBCT",
+          "coingecko_coin_id": null,
+          "address": "7cyBGaoCnN5Jg5TxqvDZWmMPVgFnJM1nVoQc3FXxRCjS"
+        },
+        "quote": {
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "coingecko_coin_id": "wrapped-solana",
+          "address": "So11111111111111111111111111111111111111112"
+        }
+      },
+      "stats": {
+        "candleCount": 51,
+        "uniqueTimestamps": 51,
+        "duplicateTimestamps": 0,
+        "invalidTuple": 0,
+        "ohlcInvariantViolations": 0,
+        "negativeVolume": 0,
+        "timestampUnit": "seconds",
+        "order": "descending",
+        "earliestUtc": "2026-05-16T00:00:00.000Z",
+        "latestUtc": "2026-12-01T00:00:00.000Z",
+        "spanDays": 199,
+        "activeTradingDays": 51,
+        "totalVolumeUsd": 6.44
+      },
+      "sampleFirst3": [
+        [
+          1796083200,
+          0.8505134180090642,
+          0.8916922750791272,
+          0.8505134180090642,
+          0.8892623150309088,
+          0.040438617992168545
+        ],
+        [
+          1795824000,
+          0.8643549514059914,
+          0.8686793096624678,
+          0.8505134180090642,
+          0.8505134180090642,
+          0.019879356322998126
+        ],
+        [
+          1795737600,
+          0.8530805335518006,
+          0.8767226689708805,
+          0.8530805335518006,
+          0.8643549514059914,
+          0.04548183532666346
+        ]
+      ],
+      "sampleLast3": [
+        [
+          1779062400,
+          1.0451271835627414,
+          1.0451271835627414,
+          1.0307608496600684,
+          1.0307608496600684,
+          0.0016994638585944887
+        ],
+        [
+          1778976000,
+          1.0483384947541543,
+          1.0517474311000925,
+          1.0451271835627414,
+          1.0451271835627414,
+          1.7007013772065047
+        ],
+        [
+          1778889600,
+          1.048060397333345,
+          1.0485874339000878,
+          1.0476036245482663,
+          1.0483384947541543,
+          1.8705224621253487
+        ]
+      ]
+    },
+    {
+      "target": {
+        "dexId": "pumpswap",
+        "name": "Jesus / SOL",
+        "address": "7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR",
+        "poolCreatedAt": "2026-12-04T17:55:52Z",
+        "source": "pool-details-sample.json (newly created)"
+      },
+      "endpoint": "/onchain/networks/solana/pools/7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR/ohlcv/day",
+      "timeframe": "day",
+      "envelopeType": "ohlcv_request_response",
+      "meta": {
+        "base": {
+          "name": "So Did Jesus",
+          "symbol": "Jesus",
+          "coingecko_coin_id": null,
+          "address": "6vfCAQ2RUERVGih9Gnd7wPxrFd6mYbi73UJVsXHHgLjg"
+        },
+        "quote": {
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "coingecko_coin_id": "wrapped-solana",
+          "address": "So11111111111111111111111111111111111111112"
+        }
+      },
+      "stats": {
+        "candleCount": 1,
+        "uniqueTimestamps": 1,
+        "duplicateTimestamps": 0,
+        "invalidTuple": 0,
+        "ohlcInvariantViolations": 0,
+        "negativeVolume": 0,
+        "timestampUnit": "seconds",
+        "order": "single_or_empty",
+        "earliestUtc": "2026-12-04T00:00:00.000Z",
+        "latestUtc": "2026-12-04T00:00:00.000Z",
+        "spanDays": 0,
+        "activeTradingDays": 1,
+        "totalVolumeUsd": 1281569.01
+      },
+      "sampleFirst3": [
+        [
+          1796342400,
+          0.00003404912630210514,
+          0.00025388815752512,
+          0.00003404912630210514,
+          0.00019930937093940083,
+          1281569.008880041
+        ]
+      ],
+      "sampleLast3": [
+        [
+          1796342400,
+          0.00003404912630210514,
+          0.00025388815752512,
+          0.00003404912630210514,
+          0.00019930937093940083,
+          1281569.008880041
+        ]
+      ]
+    },
+    {
+      "target": {
+        "dexId": "meteora-damm-v2",
+        "name": "ZEME / SOL",
+        "address": "jtkLNcHjtHPQnohHAbzwoHch3b5SQHaLnLumXK2jLZ5",
+        "poolCreatedAt": "2026-12-04T17:58:34Z",
+        "source": "pool-details-sample.json (newly created)"
+      },
+      "endpoint": "/onchain/networks/solana/pools/jtkLNcHjtHPQnohHAbzwoHch3b5SQHaLnLumXK2jLZ5/ohlcv/day",
+      "timeframe": "day",
+      "envelopeType": "ohlcv_request_response",
+      "meta": {
+        "base": {
+          "name": "Zemecoin",
+          "symbol": "ZEME",
+          "coingecko_coin_id": null,
+          "address": "FgNz37TNTXgbFPUwkHDbBtnMu6P4vPNnbLj9EtH8eDy2"
+        },
+        "quote": {
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "coingecko_coin_id": "wrapped-solana",
+          "address": "So11111111111111111111111111111111111111112"
+        }
+      },
+      "stats": {
+        "candleCount": 1,
+        "uniqueTimestamps": 1,
+        "duplicateTimestamps": 0,
+        "invalidTuple": 0,
+        "ohlcInvariantViolations": 0,
+        "negativeVolume": 0,
+        "timestampUnit": "seconds",
+        "order": "single_or_empty",
+        "earliestUtc": "2026-12-04T00:00:00.000Z",
+        "latestUtc": "2026-12-04T00:00:00.000Z",
+        "spanDays": 0,
+        "activeTradingDays": 1,
+        "totalVolumeUsd": 453546.81
+      },
+      "sampleFirst3": [
+        [
+          1796342400,
+          0.0000137941052278389,
+          0.00003171570388662581,
+          0.0000137941052278389,
+          0.000025946658715917084,
+          453546.80571876466
+        ]
+      ],
+      "sampleLast3": [
+        [
+          1796342400,
+          0.0000137941052278389,
+          0.00003171570388662581,
+          0.0000137941052278389,
+          0.000025946658715917084,
+          453546.80571876466
+        ]
+      ]
+    }
+  ],
+  "hourlyCheck": {
+    "target": {
+      "dexId": "pumpswap",
+      "name": "DEBT / SOL",
+      "address": "BkJV9zRCKfJkAbRDh7euGh9ZCopSUTZ3vpY2aCGSsFNc",
+      "poolCreatedAt": "2025-07-26T11:51:31Z",
+      "source": "Megafilter established pool (reserve_in_usd_desc)"
+    },
+    "endpoint": "/onchain/networks/solana/pools/BkJV9zRCKfJkAbRDh7euGh9ZCopSUTZ3vpY2aCGSsFNc/ohlcv/hour",
+    "timeframe": "hour",
+    "stats": {
+      "candleCount": 2,
+      "uniqueTimestamps": 2,
+      "duplicateTimestamps": 0,
+      "invalidTuple": 0,
+      "ohlcInvariantViolations": 0,
+      "negativeVolume": 0,
+      "timestampUnit": "seconds",
+      "order": "descending",
+      "earliestUtc": "2026-11-25T14:00:00.000Z",
+      "latestUtc": "2026-11-29T01:00:00.000Z",
+      "spanDays": 3.46,
+      "activeTradingDays": 2,
+      "totalVolumeUsd": 0.12
+    },
+    "sampleFirst3": [
+      [
+        1795914000,
+        2786.0536719362926,
+        2786.0536719362926,
+        1.8724233153007066e-9,
+        1.8724233153007066e-9,
+        0.010593472722021331
+      ],
+      [
+        1795615200,
+        1442.0023044664174,
+        2786.0536719362926,
+        1442.0023044664174,
+        2786.0536719362926,
+        0.10714340171453418
+      ]
+    ]
+  }
+}

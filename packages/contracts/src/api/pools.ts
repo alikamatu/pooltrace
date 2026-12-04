@@ -1,0 +1,173 @@
+import { z } from 'zod';
+import { PaginationMetaSchema } from './pagination';
+
+export const PoolActivityStatusSchema = z.enum([
+  'active',
+  'inactive',
+  'unclassifiable',
+]);
+
+export type PoolActivityStatus = z.infer<typeof PoolActivityStatusSchema>;
+
+export const PoolSortFieldSchema = z.enum([
+  'createdAt',
+  'reserveUsd',
+  'volume24hUsd',
+  'transactions24h',
+  'lastSeenAt',
+]);
+
+export type PoolSortField = z.infer<typeof PoolSortFieldSchema>;
+
+export const SortOrderSchema = z.enum(['asc', 'desc']);
+export type SortOrder = z.infer<typeof SortOrderSchema>;
+
+export const PoolListQuerySchema = z.object({
+  network: z.string().min(1).default('solana'),
+  dex: z.string().min(1).optional(),
+  search: z.string().trim().min(1).max(128).optional(),
+  ageMinDays: z.coerce.number().min(0).optional(),
+  ageMaxDays: z.coerce.number().min(0).optional(),
+  minReserveUsd: z.coerce.number().min(0).optional(),
+  minVolume24hUsd: z.coerce.number().min(0).optional(),
+  status: PoolActivityStatusSchema.optional(),
+  sort: PoolSortFieldSchema.default('createdAt'),
+  order: SortOrderSchema.default('desc'),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export type PoolListQuery = z.infer<typeof PoolListQuerySchema>;
+
+export const TokenSummarySchema = z.object({
+  address: z.string(),
+  name: z.string().nullable(),
+  symbol: z.string().nullable(),
+  decimals: z.number().int().nullable(),
+  imageUrl: z.string().nullable(),
+});
+
+export type TokenSummary = z.infer<typeof TokenSummarySchema>;
+
+export const PoolSnapshotDtoSchema = z.object({
+  id: z.string().uuid(),
+  observedAt: z.string().datetime(),
+  reserveUsd: z.string().nullable(),
+  fdvUsd: z.string().nullable(),
+  marketCapUsd: z.string().nullable(),
+  baseTokenPriceUsd: z.string().nullable(),
+  quoteTokenPriceUsd: z.string().nullable(),
+  volume24hUsd: z.string().nullable(),
+  buyCount24h: z.number().int().nullable(),
+  sellCount24h: z.number().int().nullable(),
+  buyers24h: z.number().int().nullable(),
+  sellers24h: z.number().int().nullable(),
+});
+
+export type PoolSnapshotDto = z.infer<typeof PoolSnapshotDtoSchema>;
+
+export const PoolSummaryDtoSchema = z.object({
+  id: z.string().uuid(),
+  networkId: z.string(),
+  address: z.string(),
+  dexId: z.string(),
+  dexName: z.string().nullable(),
+  supportsLiquidityEvents: z.boolean(),
+  name: z.string().nullable(),
+  baseToken: TokenSummarySchema.nullable(),
+  quoteToken: TokenSummarySchema.nullable(),
+  poolCreatedAt: z.string().datetime().nullable(),
+  ageDays: z.number().nullable(),
+  firstSeenAt: z.string().datetime(),
+  lastSeenAt: z.string().datetime(),
+  eventCoverageStartAt: z.string().datetime().nullable(),
+  latestSnapshot: PoolSnapshotDtoSchema.nullable(),
+  transactions24h: z.number().int().nullable(),
+  activityStatus: PoolActivityStatusSchema,
+});
+
+export type PoolSummaryDto = z.infer<typeof PoolSummaryDtoSchema>;
+
+export const PoolDetailDtoSchema = PoolSummaryDtoSchema.extend({
+  asOf: z.string().datetime(),
+});
+
+export type PoolDetailDto = z.infer<typeof PoolDetailDtoSchema>;
+
+export const PoolListResponseSchema = z.object({
+  data: z.array(PoolSummaryDtoSchema),
+  pagination: PaginationMetaSchema,
+  asOf: z.string().datetime(),
+});
+
+export type PoolListResponse = z.infer<typeof PoolListResponseSchema>;
+
+export const PoolSnapshotsResponseSchema = z.object({
+  networkId: z.string(),
+  poolAddress: z.string(),
+  data: z.array(PoolSnapshotDtoSchema),
+  asOf: z.string().datetime(),
+});
+
+export type PoolSnapshotsResponse = z.infer<typeof PoolSnapshotsResponseSchema>;
+
+export const LiquidityEventKindSchema = z.enum(['add', 'remove']);
+export type LiquidityEventKind = z.infer<typeof LiquidityEventKindSchema>;
+
+export const LiquidityEventDtoSchema = z.object({
+  id: z.string().uuid(),
+  eventFingerprint: z.string(),
+  txHash: z.string().nullable(),
+  txFromAddress: z.string().nullable(),
+  blockTimestamp: z.string().datetime(),
+  kind: LiquidityEventKindSchema,
+  baseTokenAmount: z.string().nullable(),
+  quoteTokenAmount: z.string().nullable(),
+  baseTokenPriceUsd: z.string().nullable(),
+  quoteTokenPriceUsd: z.string().nullable(),
+  volumeInUsd: z.string().nullable(),
+});
+
+export type LiquidityEventDto = z.infer<typeof LiquidityEventDtoSchema>;
+
+export const PoolEventsResponseSchema = z.object({
+  networkId: z.string(),
+  poolAddress: z.string(),
+  supportsLiquidityEvents: z.boolean(),
+  eventCoverageStartAt: z.string().datetime().nullable(),
+  totals: z.object({
+    grossAddsUsd: z.string(),
+    grossRemovalsUsd: z.string(),
+    netFlowUsd: z.string(),
+    eventCount: z.number().int().min(0),
+  }),
+  data: z.array(LiquidityEventDtoSchema),
+  pagination: PaginationMetaSchema,
+  asOf: z.string().datetime(),
+});
+
+export type PoolEventsResponse = z.infer<typeof PoolEventsResponseSchema>;
+
+export const OhlcvTimeframeSchema = z.enum(['day', 'hour', 'minute']);
+export type OhlcvTimeframe = z.infer<typeof OhlcvTimeframeSchema>;
+
+export const OhlcvCandleDtoSchema = z.object({
+  candleTime: z.string().datetime(),
+  openUsd: z.string(),
+  highUsd: z.string(),
+  lowUsd: z.string(),
+  closeUsd: z.string(),
+  volumeUsd: z.string(),
+});
+
+export type OhlcvCandleDto = z.infer<typeof OhlcvCandleDtoSchema>;
+
+export const PoolOhlcvResponseSchema = z.object({
+  networkId: z.string(),
+  poolAddress: z.string(),
+  timeframe: OhlcvTimeframeSchema,
+  data: z.array(OhlcvCandleDtoSchema),
+  asOf: z.string().datetime(),
+});
+
+export type PoolOhlcvResponse = z.infer<typeof PoolOhlcvResponseSchema>;

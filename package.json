@@ -1,0 +1,42 @@
+{
+  "name": "pooltrace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solana liquidity intelligence and on-chain market analytics powered by the CoinGecko Onchain API.",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @pooltrace/api dev",
+    "dev:worker": "pnpm --filter @pooltrace/api dev:worker",
+    "dev:web": "pnpm --filter @pooltrace/web dev",
+    "build": "pnpm --filter @pooltrace/contracts build && pnpm --filter @pooltrace/api build && pnpm --filter @pooltrace/web build",
+    "typecheck": "pnpm --filter @pooltrace/contracts typecheck && pnpm --filter @pooltrace/api typecheck && pnpm --filter @pooltrace/web typecheck && tsc --noEmit",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint",
+    "clean": "pnpm -r --if-present clean",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "validate:coingecko": "tsx scripts/validate-coingecko.ts",
+    "discover:dexes": "tsx scripts/discover-dexes.ts",
+    "discover:pools": "tsx scripts/discover-pools.ts",
+    "inspect:pools": "tsx scripts/inspect-pools.ts",
+    "sample:events": "tsx scripts/sample-pool-events.ts",
+    "sample:ohlcv": "tsx scripts/sample-pool-ohlcv.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.19.0",
+    "@types/node": "^22.15.0",
+    "prisma": "^6.19.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
