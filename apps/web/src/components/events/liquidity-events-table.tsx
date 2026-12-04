@@ -2,12 +2,14 @@
 
 import type { PoolEventsResponse } from '@pooltrace/contracts';
 import {
+  formatCount,
   formatUsd,
   formatUtcTimestamp,
   solanaTxExplorerUrl,
   truncateAddress,
 } from '../../lib/formatters';
-import { EmptyPanel } from '../ui/data-state';
+import { LpEventChart } from '../charts/comparison-charts';
+import { EmptyState, Panel } from '../ui/data-state';
 
 export function LiquidityEventsTable({
   eventsResponse,
@@ -16,92 +18,117 @@ export function LiquidityEventsTable({
 }) {
   if (!eventsResponse.supportsLiquidityEvents) {
     return (
-      <EmptyPanel
-        title="Liquidity events unavailable for this DEX"
-        description="CoinGecko Liquidity Events coverage is restricted to supported Solana DEXs (PumpSwap and Meteora DAMM v2)."
-      />
+      <Panel title="LP add / remove history" description="Event-time USD flow, not a reserve delta.">
+        <EmptyState
+          compact
+          title="Liquidity events are not covered for this DEX"
+          description="CoinGecko event coverage is limited to PumpSwap and Meteora DAMM v2."
+        />
+      </Panel>
     );
   }
 
-  return (
-    <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-white">Liquidity Events</h2>
-          <p className="text-xs text-zinc-400">
-            Event-time USD flow measure (not TVL delta). Coverage start:{' '}
-            {formatUtcTimestamp(eventsResponse.eventCoverageStartAt)}
-          </p>
-        </div>
-        <div className="flex gap-4 text-xs">
-          <span className="text-emerald-400">
-            Adds: {formatUsd(eventsResponse.totals.grossAddsUsd)}
-          </span>
-          <span className="text-rose-400">
-            Removals: {formatUsd(eventsResponse.totals.grossRemovalsUsd)}
-          </span>
-          <span className="text-zinc-200">
-            Net: {formatUsd(eventsResponse.totals.netFlowUsd)}
-          </span>
-        </div>
-      </div>
+  const known = eventsResponse.totals.eventCount > 0;
+  const net = Number(eventsResponse.totals.netFlowUsd);
+  const netClass =
+    known && Number.isFinite(net) && net < 0 ? 'text-danger' : 'text-ink';
+  const rows = [...eventsResponse.data].sort((a, b) =>
+    b.blockTimestamp.localeCompare(a.blockTimestamp),
+  );
 
-      {eventsResponse.data.length === 0 ? (
-        <EmptyPanel
-          title="No liquidity events recorded yet"
-          description="Sync liquidity events via the ingestion worker to inspect adds and removals."
-        />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-800 text-zinc-400">
-              <tr>
-                <th className="py-2 pr-4">Time (UTC)</th>
-                <th className="py-2 pr-4">Kind</th>
-                <th className="py-2 pr-4">Volume (USD)</th>
-                <th className="py-2 pr-4">Transaction</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/70">
-              {eventsResponse.data.map((event) => (
-                <tr key={event.id}>
-                  <td className="py-2 pr-4 text-zinc-300">
-                    {formatUtcTimestamp(event.blockTimestamp)}
-                  </td>
-                  <td className="py-2 pr-4">
-                    <span
-                      className={
-                        event.kind === 'add'
-                          ? 'text-emerald-400'
-                          : 'text-rose-400'
-                      }
-                    >
-                      {event.kind}
-                    </span>
-                  </td>
-                  <td className="py-2 pr-4 text-zinc-200">
-                    {formatUsd(event.volumeInUsd)}
-                  </td>
-                  <td className="py-2 pr-4">
-                    {event.txHash ? (
-                      <a
-                        href={solanaTxExplorerUrl(event.txHash)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-mono text-emerald-400 hover:underline"
-                      >
-                        {truncateAddress(event.txHash, 6)}
-                      </a>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
+  return (
+    <div className="space-y-4">
+      <Panel
+        title="LP add / remove history"
+        description={`Event-time USD flow. Coverage from ${formatUtcTimestamp(eventsResponse.eventCoverageStartAt)}.`}
+        action={
+          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] tabular-nums">
+            <span className="text-muted">
+              Adds{' '}
+              <span className="text-ink">
+                {formatUsd(known ? eventsResponse.totals.grossAddsUsd : null)}
+              </span>
+            </span>
+            <span className="text-muted">
+              Removals{' '}
+              <span className="text-ink">
+                {formatUsd(known ? eventsResponse.totals.grossRemovalsUsd : null)}
+              </span>
+            </span>
+            <span className="text-muted">
+              Net <span className={netClass}>{formatUsd(known ? eventsResponse.totals.netFlowUsd : null)}</span>
+            </span>
+          </div>
+        }
+      >
+        {rows.length === 0 ? (
+          <EmptyState
+            compact
+            title="No liquidity events recorded"
+            description="Adds and removals show up after the event sync writes rows for this pool."
+          />
+        ) : (
+          <LpEventChart events={rows} />
+        )}
+      </Panel>
+
+      <Panel
+        title="Events"
+        description={`${formatCount(eventsResponse.totals.eventCount)} persisted events.`}
+        bleed
+      >
+        {rows.length === 0 ? (
+          <EmptyState
+            compact
+            title="Event table is empty"
+            description="Individual adds and removals will list here with their transaction."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-border text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+                  <th className="h-9 px-4 font-medium">Time (UTC)</th>
+                  <th className="h-9 px-3 font-medium">Kind</th>
+                  <th className="h-9 px-3 text-right font-medium">Volume</th>
+                  <th className="h-9 px-4 font-medium">Transaction</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {rows.map((event) => (
+                  <tr key={event.id} className="border-b border-border last:border-0">
+                    <td className="h-10 px-4 font-mono text-[12px] tabular-nums text-ink-secondary">
+                      {formatUtcTimestamp(event.blockTimestamp)}
+                    </td>
+                    <td className="h-10 px-3 text-[12px]">
+                      <span className={event.kind === 'remove' ? 'text-danger' : 'text-ink'}>
+                        {event.kind === 'add' ? 'Add' : 'Remove'}
+                      </span>
+                    </td>
+                    <td className="h-10 px-3 text-right font-mono text-[12px] tabular-nums text-ink">
+                      {formatUsd(event.volumeInUsd)}
+                    </td>
+                    <td className="h-10 px-4 font-mono text-[12px]">
+                      {event.txHash ? (
+                        <a
+                          href={solanaTxExplorerUrl(event.txHash)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-ink-secondary underline-offset-2 hover:text-ink hover:underline"
+                        >
+                          {truncateAddress(event.txHash, 6)}
+                        </a>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

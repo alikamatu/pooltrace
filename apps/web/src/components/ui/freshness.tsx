@@ -1,0 +1,35 @@
+import {
+  formatRelativeTime,
+  formatUtcTimestamp,
+  isStaleTimestamp,
+} from '../../lib/formatters';
+
+export function Freshness({
+  observedAt,
+}: {
+  observedAt: string | null | undefined;
+}) {
+  const known = Boolean(observedAt);
+  const stale = isStaleTimestamp(observedAt);
+  const dot = !known ? 'bg-border-strong' : stale ? 'bg-faint' : 'bg-accent';
+  const label = !known
+    ? '—'
+    : stale
+      ? `Stale · ${formatRelativeTime(observedAt)}`
+      : formatRelativeTime(observedAt);
+
+  return (
+    <div className="text-left sm:text-right">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
+        Freshness
+      </p>
+      <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink sm:justify-end">
+        <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
+        {label}
+      </p>
+      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">
+        {formatUtcTimestamp(observedAt)}
+      </p>
+    </div>
+  );
+}

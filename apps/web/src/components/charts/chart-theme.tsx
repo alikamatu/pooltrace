@@ -1,0 +1,60 @@
+'use client';
+
+import type { TooltipContentProps } from 'recharts';
+import { formatUsdAxis } from '../../lib/formatters';
+
+export const chartColors = {
+  ink: '#0A0A0B',
+  accent: '#6C47FF',
+  muted: '#6B6B76',
+  grid: '#E7E7EB',
+  inkSecondary: '#3F3F46',
+} as const;
+
+export const axisTick = {
+  fill: chartColors.muted,
+  fontSize: 11,
+  fontFamily: 'var(--font-geist-mono), ui-monospace, monospace',
+} as const;
+
+type TooltipPayload = TooltipContentProps<number, string>['payload'];
+
+export function ChartTooltip({
+  active,
+  payload,
+  label,
+  formatValue = (value: number) => formatUsdAxis(value),
+}: {
+  active?: boolean;
+  payload?: TooltipPayload;
+  label?: string | number;
+  formatValue?: (value: number, name: string) => string;
+}) {
+  if (!active || !payload || payload.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="rounded-md border border-border bg-white px-2.5 py-1.5">
+      {label !== undefined && label !== '' ? (
+        <p className="text-[11px] text-muted">{label}</p>
+      ) : null}
+      <div className="mt-0.5 space-y-0.5">
+        {payload.map((entry) => {
+          const raw = entry.value;
+          const numeric = typeof raw === 'number' ? raw : Number(raw);
+          const name = String(entry.name ?? entry.dataKey ?? '');
+          return (
+            <p
+              key={`${name}-${String(entry.dataKey)}`}
+              className="font-mono text-[12px] text-ink tabular-nums"
+            >
+              <span className="mr-2 font-sans text-muted">{name}</span>
+              {Number.isFinite(numeric) ? formatValue(numeric, name) : '—'}
+            </p>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

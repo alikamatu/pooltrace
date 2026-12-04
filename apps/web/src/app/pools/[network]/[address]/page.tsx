@@ -1,4 +1,9 @@
+import type { Metadata } from 'next';
 import { PoolDetailView } from '../../../../components/pools/pool-detail-view';
+
+export const metadata: Metadata = {
+  title: 'Pool',
+};
 
 export default async function PoolDetailPage({
   params,
