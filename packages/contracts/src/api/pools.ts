@@ -88,7 +88,31 @@ export const PoolSummaryDtoSchema = z.object({
 
 export type PoolSummaryDto = z.infer<typeof PoolSummaryDtoSchema>;
 
+export const PoolCompositionSchema = z.object({
+  baseTokenBalance: z.string().nullable(),
+  baseTokenLiquidityUsd: z.string().nullable(),
+  quoteTokenBalance: z.string().nullable(),
+  quoteTokenLiquidityUsd: z.string().nullable(),
+  lockedLiquidityPct: z.string().nullable(),
+  poolFeePct: z.string().nullable(),
+  priceChange24hPct: z.string().nullable(),
+  uniqueTraders24h: z.number().int().nullable(),
+  compositionObservedAt: z.string().datetime().nullable(),
+});
+
+export type PoolCompositionDto = z.infer<typeof PoolCompositionSchema>;
+
+export const PoolHistoricalCountsSchema = z.object({
+  snapshots: z.number().int().min(0),
+  liquidityEvents: z.number().int().min(0),
+  ohlcvCandles: z.number().int().min(0),
+});
+
+export type PoolHistoricalCountsDto = z.infer<typeof PoolHistoricalCountsSchema>;
+
 export const PoolDetailDtoSchema = PoolSummaryDtoSchema.extend({
+  composition: PoolCompositionSchema.nullable(),
+  counts: PoolHistoricalCountsSchema,
   asOf: z.string().datetime(),
 });
 

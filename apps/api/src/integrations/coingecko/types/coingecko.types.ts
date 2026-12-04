@@ -46,6 +46,7 @@ export interface MegafilterParams {
   dexes?: string;
   page?: number;
   sort?: string;
+  poolCreatedHourMin?: number;
   poolCreatedHourMax?: number;
   include?: string;
 }

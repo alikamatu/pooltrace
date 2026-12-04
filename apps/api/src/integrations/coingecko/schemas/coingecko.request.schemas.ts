@@ -16,30 +16,42 @@ export const CoinGeckoPoolAddressSchema = z
 
 export const CoinGeckoPageSchema = z.number().int().min(1).max(1000);
 
-export const CoinGeckoMegafilterRequestSchema = z.object({
-  networks: z
-    .string()
-    .trim()
-    .min(1, 'networks is required')
-    .regex(/^[a-z0-9_,-]+$/i, 'networks contains invalid characters'),
-  dexes: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9_,-]+$/i, 'dexes contains invalid characters')
-    .optional(),
-  page: CoinGeckoPageSchema.optional(),
-  sort: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9_]+$/i, 'sort contains invalid characters')
-    .optional(),
-  poolCreatedHourMax: z.number().int().positive().max(87_600).optional(),
-  include: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9_,]+$/i, 'include contains invalid characters')
-    .optional(),
-});
+export const CoinGeckoMegafilterRequestSchema = z
+  .object({
+    networks: z
+      .string()
+      .trim()
+      .min(1, 'networks is required')
+      .regex(/^[a-z0-9_,-]+$/i, 'networks contains invalid characters'),
+    dexes: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9_,-]+$/i, 'dexes contains invalid characters')
+      .optional(),
+    page: CoinGeckoPageSchema.optional(),
+    sort: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9_]+$/i, 'sort contains invalid characters')
+      .optional(),
+    poolCreatedHourMin: z.number().int().nonnegative().max(87_600).optional(),
+    poolCreatedHourMax: z.number().int().positive().max(87_600).optional(),
+    include: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9_,]+$/i, 'include contains invalid characters')
+      .optional(),
+  })
+  .refine(
+    (val) =>
+      val.poolCreatedHourMin === undefined ||
+      val.poolCreatedHourMax === undefined ||
+      val.poolCreatedHourMin <= val.poolCreatedHourMax,
+    {
+      message: 'poolCreatedHourMin must be <= poolCreatedHourMax',
+      path: ['poolCreatedHourMin'],
+    },
+  );
 
 export const CoinGeckoLiquidityEventsRequestSchema = z.object({
   perPage: z.number().int().min(1).max(50).optional(),

@@ -28,6 +28,23 @@ export const PoolPathParamsSchema = z.object({
 
 export type PoolPathParams = z.infer<typeof PoolPathParamsSchema>;
 
+export const PoolDetailQuerySchema = z.object({
+  refresh: z
+    .preprocess((val) => {
+      if (val === undefined || val === null || val === '') return false;
+      if (typeof val === 'boolean') return val;
+      if (typeof val === 'string') {
+        const normalized = val.trim().toLowerCase();
+        if (normalized === 'true' || normalized === '1') return true;
+        if (normalized === 'false' || normalized === '0') return false;
+      }
+      return val;
+    }, z.boolean())
+    .default(false),
+});
+
+export type PoolDetailQuery = z.infer<typeof PoolDetailQuerySchema>;
+
 export const PoolSnapshotsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });

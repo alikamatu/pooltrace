@@ -198,6 +198,9 @@ export class CoinGeckoClient {
         dexes: valid.dexes,
         page: valid.page,
         sort: valid.sort ?? 'pool_created_at_desc',
+        ...(valid.poolCreatedHourMin !== undefined
+          ? { pool_created_hour_min: valid.poolCreatedHourMin }
+          : {}),
         pool_created_hour_max: valid.poolCreatedHourMax,
         include: valid.include ?? 'base_token,quote_token,dex,network',
       },

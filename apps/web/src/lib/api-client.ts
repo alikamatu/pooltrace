@@ -67,9 +67,10 @@ export const poolTraceApi = {
       limit: query.limit,
     }),
 
-  getPoolDetail: (network: string, address: string) =>
+  getPoolDetail: (network: string, address: string, refresh = false) =>
     apiGet<PoolDetailDto>(
       `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}`,
+      refresh ? { refresh: 'true' } : undefined,
     ),
 
   getPoolSnapshots: (network: string, address: string, limit = 100) =>

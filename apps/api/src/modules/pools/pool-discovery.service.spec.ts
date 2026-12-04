@@ -107,6 +107,7 @@ function createMocks(hasApiKey = true, savedNextCursor: string | null = null) {
     snapshotUpsert,
     tokenUpsert,
     syncRunUpdate,
+    syncStateUpsert,
     syncStateUpdate,
   };
 }
@@ -256,5 +257,35 @@ describe('PoolDiscoveryService', () => {
     expect(result.poolsUpserted).toBe(8);
     expect(result.duplicatesSkipped).toBe(1);
     expect(poolUpsert).toHaveBeenCalledTimes(8);
+  });
+
+  it('passes poolCreatedHourMin and scopes sync_states resourceKey for cohort window discovery', async () => {
+    const fixture = loadMegafilterFixture();
+    const { service, discoverPools, syncStateUpsert } = createMocks();
+
+    discoverPools.mockResolvedValueOnce({
+      data: fixture.data.slice(0, 3),
+      included: fixture.included,
+      links: { next: null },
+    });
+
+    const result = await service.discoverPools({
+      maxPages: 1,
+      poolCreatedHourMin: 168,
+      poolCreatedHourMax: 720,
+    });
+
+    expect(result.status).toBe('succeeded');
+    expect(discoverPools).toHaveBeenCalledWith(
+      expect.objectContaining({
+        poolCreatedHourMin: 168,
+        poolCreatedHourMax: 720,
+      }),
+    );
+    expect(syncStateUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { resourceKey: 'pool-discovery:solana:168h-720h' },
+      }),
+    );
   });
 });

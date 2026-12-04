@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   ActiveThresholds,
+  PoolCompositionDto,
   PoolDetailDto,
   PoolListQuery,
   PoolListResponse,
@@ -16,6 +17,15 @@ import {
   computePoolAgeDays,
   computeTransactions24h,
 } from '../../common/utils/activity-classifier';
+import { CoinGeckoApiError } from '../../integrations/coingecko/coingecko.client';
+import {
+  extractPoolCompositionFromPayload,
+  PoolDetailSyncService,
+} from './pool-detail-sync.service';
+
+export interface GetPoolDetailOptions {
+  refresh?: boolean;
+}
 
 type PoolWithRelations = Prisma.PoolGetPayload<{
   include: {
@@ -32,8 +42,12 @@ type PoolWithRelations = Prisma.PoolGetPayload<{
 @Injectable()
 export class PoolsService {
   constructor(
-    private readonly prisma: PrismaService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(ConfigService)
     private readonly configService: ConfigService<AppEnvConfig, true>,
+    @Optional()
+    @Inject(PoolDetailSyncService)
+    private readonly poolDetailSyncService?: PoolDetailSyncService,
   ) {}
 
   getActiveThresholds(): ActiveThresholds {
@@ -140,7 +154,27 @@ export class PoolsService {
     };
   }
 
-  async getPoolDetail(network: string, address: string): Promise<PoolDetailDto> {
+  async getPoolDetail(
+    network: string,
+    address: string,
+    options: GetPoolDetailOptions = {},
+  ): Promise<PoolDetailDto> {
+    if (options.refresh && this.poolDetailSyncService) {
+      try {
+        await this.poolDetailSyncService.fetchAndPersistPoolDetail(
+          network,
+          address,
+        );
+      } catch (error: unknown) {
+        if (error instanceof CoinGeckoApiError && error.statusCode === 404) {
+          throw new NotFoundException(
+            `Pool ${address} on network ${network} was not found.`,
+          );
+        }
+        throw error;
+      }
+    }
+
     const now = new Date();
     const row = await this.prisma.pool.findUnique({
       where: {
@@ -155,7 +189,14 @@ export class PoolsService {
         quoteToken: true,
         snapshots: {
           orderBy: { observedAt: 'desc' },
-          take: 1,
+          take: 5,
+        },
+        _count: {
+          select: {
+            snapshots: true,
+            liquidityEvents: true,
+            ohlcvCandles: true,
+          },
         },
       },
     });
@@ -166,10 +207,53 @@ export class PoolsService {
       );
     }
 
+    const composition = this.resolvePoolComposition(row.snapshots);
+
     return {
       ...this.mapPoolSummary(row, this.getActiveThresholds(), now),
+      composition,
+      counts: {
+        snapshots: row._count.snapshots,
+        liquidityEvents: row._count.liquidityEvents,
+        ohlcvCandles: row._count.ohlcvCandles,
+      },
       asOf: now.toISOString(),
     };
+  }
+
+  private resolvePoolComposition(
+    snapshots: Array<{ observedAt: Date; rawPayload: Prisma.JsonValue }>,
+  ): PoolCompositionDto | null {
+    if (snapshots.length === 0) {
+      return null;
+    }
+
+    const latestExtracted = extractPoolCompositionFromPayload(
+      snapshots[0]!.rawPayload,
+      snapshots[0]!.observedAt,
+    );
+
+    if (latestExtracted?.compositionObservedAt) {
+      return latestExtracted;
+    }
+
+    for (let i = 1; i < snapshots.length; i += 1) {
+      const candidate = extractPoolCompositionFromPayload(
+        snapshots[i]!.rawPayload,
+        snapshots[i]!.observedAt,
+      );
+      if (candidate?.compositionObservedAt) {
+        return {
+          ...candidate,
+          priceChange24hPct:
+            latestExtracted?.priceChange24hPct ?? candidate.priceChange24hPct,
+          uniqueTraders24h:
+            latestExtracted?.uniqueTraders24h ?? candidate.uniqueTraders24h,
+        };
+      }
+    }
+
+    return latestExtracted;
   }
 
   private mapPoolSummary(

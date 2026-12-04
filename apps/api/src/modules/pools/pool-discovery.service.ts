@@ -16,6 +16,7 @@ export interface PoolDiscoveryOptions {
   networkId?: string;
   dexIds?: string[];
   maxPages?: number;
+  poolCreatedHourMin?: number;
   poolCreatedHourMax?: number;
   sort?: string;
   resumeFromCheckpoint?: boolean;
@@ -70,6 +71,7 @@ export class PoolDiscoveryService {
 
     const networkId = options.networkId ?? this.coinGeckoConfig.networkId;
     const maxPages = Math.min(Math.max(1, options.maxPages ?? 5), 50);
+    const poolCreatedHourMin = options.poolCreatedHourMin;
     const poolCreatedHourMax = options.poolCreatedHourMax ?? 2160;
     const sort = options.sort ?? 'pool_created_at_desc';
 
@@ -94,7 +96,10 @@ export class PoolDiscoveryService {
       );
     }
 
-    const resourceKey = `pool-discovery:${networkId}`;
+    const resourceKey =
+      poolCreatedHourMin !== undefined
+        ? `pool-discovery:${networkId}:${poolCreatedHourMin}h-${poolCreatedHourMax}h`
+        : `pool-discovery:${networkId}`;
     const observedAt = new Date();
 
     const lockedRun = await ingestionResourceLock.runExclusive(
@@ -138,6 +143,9 @@ export class PoolDiscoveryService {
               dexes: dexIds.join(','),
               page,
               sort,
+              ...(poolCreatedHourMin !== undefined
+                ? { poolCreatedHourMin }
+                : {}),
               poolCreatedHourMax,
               include: 'base_token,quote_token,dex,network',
             });
