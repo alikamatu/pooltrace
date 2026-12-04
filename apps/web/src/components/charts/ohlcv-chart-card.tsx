@@ -10,82 +10,121 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { EmptyPanel } from '../ui/data-state';
+import { formatUsd, formatUsdAxis } from '../../lib/formatters';
+import { useReducedMotion } from '../../lib/use-reduced-motion';
+import { ChartSkeleton, EmptyState, ErrorNotice, Panel } from '../ui/data-state';
+import { Segmented } from '../ui/segmented';
+import { axisTick, ChartTooltip, chartColors } from './chart-theme';
+
+const TIMEFRAMES = [
+  { value: 'day', label: 'Day' },
+  { value: 'hour', label: 'Hour' },
+  { value: 'minute', label: 'Minute' },
+] as const;
 
 export function OhlcvChartCard({
   candles,
   timeframe,
   onTimeframeChange,
+  loading = false,
+  error = null,
+  onRetry,
 }: {
   candles: OhlcvCandleDto[];
   timeframe: OhlcvTimeframe;
-  onTimeframeChange: (tf: OhlcvTimeframe) => void;
+  onTimeframeChange: (timeframe: OhlcvTimeframe) => void;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
-  const chartData = candles.map((c) => ({
-    time: c.candleTime.slice(0, 10),
-    close: Number(c.closeUsd),
-    volume: Number(c.volumeUsd),
-  }));
+  const reducedMotion = useReducedMotion();
+  const chartData = candles.flatMap((candle) => {
+    const close = Number(candle.closeUsd);
+    if (!Number.isFinite(close)) {
+      return [];
+    }
+    return [
+      {
+        time: candle.candleTime.slice(0, 16).replace('T', ' '),
+        close,
+      },
+    ];
+  });
 
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-white">
-            OHLCV Price Series (USD)
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Trading price and volume series only; not historical reserve TVL.
-          </p>
-        </div>
-        <div className="flex gap-1">
-          {(['day', 'hour', 'minute'] as const).map((tf) => (
-            <button
-              key={tf}
-              type="button"
-              onClick={() => onTimeframeChange(tf)}
-              className={`rounded px-2.5 py-1 text-xs capitalize ${
-                timeframe === tf
-                  ? 'bg-zinc-700 text-white'
-                  : 'bg-zinc-900 text-zinc-400 hover:text-white'
-              }`}
-            >
-              {tf}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {chartData.length === 0 ? (
-        <EmptyPanel
-          title="No OHLCV candles persisted yet"
-          description="Run the OHLCV ingestion job to populate historical candles for this pool."
+    <Panel
+      title="Price"
+      description="OHLCV close in USD. A trading series, not historical reserve."
+      action={
+        <Segmented
+          label="OHLCV timeframe"
+          value={timeframe}
+          options={TIMEFRAMES}
+          onChange={onTimeframeChange}
+        />
+      }
+    >
+      {error ? (
+        <ErrorNotice title="Unable to load candles" detail={error} onRetry={onRetry} />
+      ) : null}
+      {loading ? (
+        <ChartSkeleton />
+      ) : chartData.length === 0 ? (
+        <EmptyState
+          compact
+          title="No candles yet"
+          description="Daily, hourly, and minute closes appear after the OHLCV ingestion job persists this pool."
         />
       ) : (
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData}>
-              <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-              <XAxis dataKey="time" stroke="#a1a1aa" fontSize={11} />
-              <YAxis stroke="#a1a1aa" fontSize={11} />
+        <div className="h-[260px] w-full">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+            <LineChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid
+                stroke={chartColors.grid}
+                vertical={false}
+                strokeWidth={1}
+              />
+              <XAxis
+                dataKey="time"
+                tick={axisTick}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={28}
+                tickFormatter={(value: string) => value.slice(5, 10)}
+              />
+              <YAxis
+                tick={axisTick}
+                axisLine={false}
+                tickLine={false}
+                width={64}
+                tickFormatter={(value: number) => formatUsdAxis(value)}
+                domain={['auto', 'auto']}
+              />
               <Tooltip
-                contentStyle={{
-                  backgroundColor: '#18181b',
-                  borderColor: '#3f3f46',
-                  fontSize: '12px',
-                }}
+                cursor={{ stroke: chartColors.grid, strokeWidth: 1 }}
+                content={(props) => (
+                  <ChartTooltip
+                    active={props.active}
+                    payload={props.payload}
+                    label={props.label}
+                    formatValue={(value) => formatUsd(value)}
+                  />
+                )}
               />
               <Line
                 type="monotone"
                 dataKey="close"
-                stroke="#34d399"
-                strokeWidth={2}
+                name="Close"
+                stroke={chartColors.accent}
+                strokeWidth={1.5}
                 dot={false}
+                activeDot={{ r: 3, fill: chartColors.accent, stroke: '#fff', strokeWidth: 1 }}
+                isAnimationActive={!reducedMotion}
               />
             </LineChart>
           </ResponsiveContainer>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }

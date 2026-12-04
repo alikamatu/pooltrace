@@ -3,97 +3,151 @@
 import Link from 'next/link';
 import { useOverviewQuery } from '../../hooks/use-pooltrace-queries';
 import {
+  formatCount,
   formatPercent,
+  formatRelativeTime,
   formatUsd,
   formatUtcTimestamp,
+  isStaleTimestamp,
 } from '../../lib/formatters';
-import { ErrorPanel, LoadingPanel } from '../ui/data-state';
+import { errorMessage } from '../../lib/errors';
+import { ActivityRateChart } from '../charts/activity-rate-chart';
+import {
+  EmptyState,
+  ErrorNotice,
+  KpiSkeleton,
+  Panel,
+  StaleNotice,
+} from '../ui/data-state';
+import { PageHeader } from '../ui/page-header';
 import { KpiCard } from './kpi-card';
 
 export function OverviewView() {
-  const { data, isLoading, isError, error } = useOverviewQuery('solana');
-
-  if (isLoading) {
-    return <LoadingPanel label="Loading Solana market overview..." />;
-  }
-
-  if (isError || !data) {
-    return (
-      <ErrorPanel
-        title="PoolTrace API unavailable"
-        detail={
-          error instanceof Error
-            ? `${error.message}. Start @pooltrace/api and PostgreSQL to load live observations.`
-            : 'Start @pooltrace/api and PostgreSQL to load live observations.'
-        }
-      />
-    );
-  }
+  const query = useOverviewQuery('solana');
+  const data = query.data;
+  const flowKnown = Boolean(data && data.lpEventFlow.eventCount > 0);
+  const reservesKnown = Boolean(data && data.trackedPools > 0);
+  const net = data ? Number(data.lpEventFlow.netLpEventFlowUsd) : Number.NaN;
+  const netOutflow = flowKnown && Number.isFinite(net) && net < 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
-            Solana Market Overview
-          </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Observed pool activity, latest reserve totals, and LP event flows
-            across monitored Solana DEXs.
-          </p>
-        </div>
-        <div className="text-xs text-zinc-400">
-          As of: {formatUtcTimestamp(data.asOf)}
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Overview"
+        description="Observed activity, reserves, and LP event flow across monitored Solana pools."
+        meta={
+          data ? (
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.06em]">
+                Last sync
+              </p>
+              <p className="mt-0.5 font-mono text-[12px] tabular-nums text-ink">
+                {formatUtcTimestamp(data.lastSuccessfulSyncAt)}
+              </p>
+              <p>{formatRelativeTime(data.lastSuccessfulSyncAt)}</p>
+            </div>
+          ) : null
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <KpiCard
-          label="Tracked Pools"
-          value={String(data.trackedPools)}
-          subtext={`${data.classifiablePools} classifiable · ${data.unclassifiablePools} unclassifiable`}
+      {query.isError ? (
+        <ErrorNotice
+          title="PoolTrace API unavailable"
+          detail={errorMessage(query.error, 'Start @pooltrace/api and PostgreSQL to load live observations.')}
+          onRetry={() => void query.refetch()}
         />
-        <KpiCard
-          label="7d+ Activity Rate"
-          value={formatPercent(data.activityRate7dPlus)}
-          subtext="Cross-sectional among classifiable pools aged >= 7d"
-        />
-        <KpiCard
-          label="30d+ Activity Rate"
-          value={formatPercent(data.activityRate30dPlus)}
-          subtext="Cross-sectional among classifiable pools aged >= 30d"
-        />
-        <KpiCard
-          label="Observed Reserve Total"
-          value={formatUsd(data.observedReserveTotalUsd)}
-          subtext="Sum of latest observed pool reserves (not market-wide TVL)"
-        />
-        <KpiCard
-          label="Net LP Event Flow"
-          value={formatUsd(data.lpEventFlow.netLpEventFlowUsd)}
-          subtext={`Adds ${formatUsd(data.lpEventFlow.grossAddsUsd)} / Removals ${formatUsd(data.lpEventFlow.grossRemovalsUsd)}`}
-        />
-        <KpiCard
-          label="Last Successful Sync"
-          value={formatUtcTimestamp(data.lastSuccessfulSyncAt)}
-          subtext={`${data.lpEventFlow.eventCount} persisted LP events`}
-        />
-      </div>
+      ) : null}
 
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 text-xs text-zinc-400">
-        <p className="font-medium text-zinc-200">
-          Data freshness & coverage disclosure
-        </p>
-        <p className="mt-1">{data.coverage.eventHistoryStartNote}</p>
-        <p className="mt-1">
-          Active thresholds: reserve &gt;= {formatUsd(data.thresholds.reserveUsd)}
-          , 24h volume &gt;= {formatUsd(data.thresholds.volume24hUsd)}, 24h
-          transactions &gt;= {data.thresholds.transactions24h}.{' '}
-          <Link href="/methodology" className="text-emerald-400 hover:underline">
-            Read full methodology
+      {data && !data.lastSuccessfulSyncAt ? (
+        <StaleNotice
+          title="No successful sync yet"
+          detail="Figures stay blank until the ingestion worker records observations. Unknown amounts are shown as an em dash."
+        />
+      ) : null}
+      {data && data.lastSuccessfulSyncAt && isStaleTimestamp(data.lastSuccessfulSyncAt) ? (
+        <StaleNotice
+          title="Observations may be stale"
+          detail={`Last successful sync was ${formatRelativeTime(data.lastSuccessfulSyncAt)}.`}
+        />
+      ) : null}
+
+      {query.isLoading ? (
+        <KpiSkeleton count={5} />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <KpiCard
+            label="Tracked pools"
+            value={data ? formatCount(data.trackedPools) : '—'}
+            hint={
+              data
+                ? `${formatCount(data.classifiablePools)} classifiable · ${formatCount(data.unclassifiablePools)} unclassifiable`
+                : '—'
+            }
+          />
+          <KpiCard
+            label="7d+ activity rate"
+            tone={data?.activityRate7dPlus != null ? 'accent' : 'default'}
+            value={formatPercent(data?.activityRate7dPlus)}
+            hint="Classifiable pools aged ≥ 7 days"
+          />
+          <KpiCard
+            label="30d+ activity rate"
+            value={formatPercent(data?.activityRate30dPlus)}
+            hint="Classifiable pools aged ≥ 30 days"
+          />
+          <KpiCard
+            label="Observed reserves"
+            value={formatUsd(reservesKnown ? data?.observedReserveTotalUsd : null)}
+            hint="Sum of latest pool snapshots, not market-wide TVL"
+          />
+          <KpiCard
+            label="Net LP event flow"
+            tone={netOutflow ? 'danger' : 'default'}
+            value={formatUsd(flowKnown ? data?.lpEventFlow.netLpEventFlowUsd : null)}
+            hint={
+              flowKnown && data
+                ? `Adds ${formatUsd(data.lpEventFlow.grossAddsUsd)} · Removals ${formatUsd(data.lpEventFlow.grossRemovalsUsd)}`
+                : 'No LP events observed'
+            }
+          />
+        </div>
+      )}
+
+      <Panel
+        title="Cohort activity rate"
+        description="Share of classifiable pools, at least 7 and 30 days old, that meet the active threshold."
+      >
+        {query.isLoading ? (
+          <div className="h-[200px] animate-pulse rounded-lg bg-surface" />
+        ) : query.isError || !data || data.trackedPools === 0 ? (
+          <EmptyState
+            compact
+            title={query.isError ? 'Activity rates unavailable' : 'Nothing to chart yet'}
+            description={
+              query.isError
+                ? 'Cohort rates load with the market overview.'
+                : 'Cohort rates appear when classifiable Solana pools have been observed.'
+            }
+          />
+        ) : (
+          <ActivityRateChart data={data} />
+        )}
+      </Panel>
+
+      {data ? (
+        <p className="max-w-3xl text-[12px] leading-5 text-muted">
+          {data.coverage.eventHistoryStartNote} Active when reserve ≥{' '}
+          {formatUsd(data.thresholds.reserveUsd)}, 24h volume ≥{' '}
+          {formatUsd(data.thresholds.volume24hUsd)}, and 24h transactions ≥{' '}
+          {formatCount(data.thresholds.transactions24h)}.{' '}
+          <Link
+            href="/methodology"
+            className="text-ink underline decoration-border-strong underline-offset-2 hover:decoration-ink"
+          >
+            Methodology
           </Link>
         </p>
-      </div>
+      ) : null}
     </div>
   );
 }

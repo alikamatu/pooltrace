@@ -1,37 +1,174 @@
-export function LoadingPanel({ label = 'Loading data...' }: { label?: string }) {
+import type { ReactNode } from 'react';
+
+export function Skeleton({ className = '' }: { className?: string }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-6 text-sm text-zinc-400">
-      {label}
+    <div
+      className={`animate-pulse rounded-md bg-surface ${className}`}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function KpiSkeleton({ count = 5 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`grid gap-3 ${count <= 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-5'}`}
+    >
+      <span className="sr-only">Loading figures</span>
+      {Array.from({ length: count }, (_, index) => (
+        <div
+          key={index}
+          className="rounded-lg border border-border bg-white px-4 py-3"
+        >
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="mt-3 h-7 w-24" />
+          <Skeleton className="mt-3 h-3 w-32" />
+        </div>
+      ))}
     </div>
   );
 }
 
-export function ErrorPanel({
-  title = 'Unable to load data',
-  detail,
-}: {
-  title?: string;
-  detail?: string;
-}) {
+export function ChartSkeleton() {
   return (
-    <div className="rounded-lg border border-rose-500/30 bg-rose-950/20 p-6 text-sm">
-      <p className="font-medium text-rose-300">{title}</p>
-      {detail ? <p className="mt-1 text-zinc-400">{detail}</p> : null}
+    <div role="status" aria-live="polite" className="px-2 py-2">
+      <span className="sr-only">Loading chart</span>
+      <Skeleton className="h-[200px] w-full rounded-lg" />
     </div>
   );
 }
 
-export function EmptyPanel({
+export function TableSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div role="status" aria-live="polite" className="px-4 py-3">
+      <span className="sr-only">Loading table</span>
+      <div className="space-y-2">
+        {Array.from({ length: rows }, (_, index) => (
+          <Skeleton key={index} className="h-8 w-full" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DocSkeleton() {
+  return (
+    <div role="status" aria-live="polite" className="max-w-[720px] space-y-4">
+      <span className="sr-only">Loading methodology</span>
+      <Skeleton className="h-6 w-48" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-5/6" />
+      <Skeleton className="mt-6 h-24 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </div>
+  );
+}
+
+export function EmptyState({
   title,
   description,
+  compact = false,
 }: {
   title: string;
   description: string;
+  compact?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-6 text-sm">
-      <p className="font-medium text-zinc-200">{title}</p>
-      <p className="mt-1 text-zinc-400">{description}</p>
+    <div
+      className={`flex flex-col items-center text-center ${compact ? 'px-4 py-8' : 'px-6 py-14'}`}
+    >
+      <img
+        src="/logo/mark.svg"
+        alt=""
+        width={32}
+        height={32}
+        className="size-8"
+      />
+      <p className="mt-3 text-[13px] font-medium text-ink">{title}</p>
+      <p className="mt-1 max-w-sm text-[12px] leading-5 text-muted">{description}</p>
     </div>
+  );
+}
+
+export function ErrorNotice({
+  title = 'Unable to load data',
+  detail,
+  onRetry,
+}: {
+  title?: string;
+  detail?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border border-l-2 border-l-danger bg-surface px-3 py-2.5"
+    >
+      <div className="min-w-0">
+        <p className="text-[13px] font-medium text-ink">{title}</p>
+        {detail ? (
+          <p className="mt-0.5 text-[12px] leading-5 text-muted">{detail}</p>
+        ) : null}
+      </div>
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="h-7 shrink-0 rounded-md bg-white px-2.5 text-[12px] font-medium text-ink hover:bg-background"
+        >
+          Retry
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function StaleNotice({
+  title,
+  detail,
+}: {
+  title: string;
+  detail?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
+      <p className="text-[13px] font-medium text-ink">{title}</p>
+      {detail ? (
+        <p className="mt-0.5 text-[12px] leading-5 text-muted">{detail}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Panel({
+  title,
+  description,
+  action,
+  children,
+  bleed = false,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  bleed?: boolean;
+}) {
+  return (
+    <section className="rounded-lg border border-border bg-white">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="text-[13px] font-medium text-ink">{title}</h2>
+          {description ? (
+            <p className="mt-0.5 max-w-2xl text-[12px] leading-5 text-muted">
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+      <div className={bleed ? 'border-t border-border' : 'px-4 pb-4'}>{children}</div>
+    </section>
   );
 }

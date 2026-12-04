@@ -1,23 +1,32 @@
 export function KpiCard({
   label,
   value,
-  subtext,
+  hint,
+  tone = 'default',
 }: {
   label: string;
   value: string;
-  subtext?: string;
+  hint?: string;
+  tone?: 'default' | 'accent' | 'danger';
 }) {
+  const valueColor =
+    tone === 'accent' ? 'text-accent' : tone === 'danger' ? 'text-danger' : 'text-ink';
+
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-400">
+    <div className="flex h-full flex-col rounded-lg border border-border bg-white px-4 py-3">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
         {label}
       </p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-white">
+      <p
+        className={`mt-2 font-mono text-[22px] font-medium leading-none tracking-[-0.03em] tabular-nums sm:text-[26px] ${valueColor}`}
+      >
         {value}
       </p>
-      {subtext ? (
-        <p className="mt-1 text-xs text-zinc-400">{subtext}</p>
-      ) : null}
+      {hint ? (
+        <p className="mt-auto pt-2 text-[12px] leading-4 text-muted">{hint}</p>
+      ) : (
+        <span className="mt-auto pt-2" />
+      )}
     </div>
   );
 }

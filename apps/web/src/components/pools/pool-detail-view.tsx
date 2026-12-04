@@ -1,6 +1,7 @@
 'use client';
 
-import type { OhlcvTimeframe } from '@pooltrace/contracts';
+import type { OhlcvTimeframe, PoolDetailDto, TokenSummary } from '@pooltrace/contracts';
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import {
@@ -11,15 +12,26 @@ import {
 } from '../../hooks/use-pooltrace-queries';
 import {
   formatAgeDays,
+  formatCount,
   formatUsd,
   formatUtcTimestamp,
   solanaAccountExplorerUrl,
   truncateAddress,
 } from '../../lib/formatters';
+import { errorMessage } from '../../lib/errors';
+import { poolPairLabel } from '../../lib/pools';
 import { OhlcvChartCard } from '../charts/ohlcv-chart-card';
 import { KpiCard } from '../dashboard/kpi-card';
 import { LiquidityEventsTable } from '../events/liquidity-events-table';
-import { ErrorPanel, LoadingPanel } from '../ui/data-state';
+import { CopyButton } from '../ui/copy-button';
+import {
+  ChartSkeleton,
+  EmptyState,
+  ErrorNotice,
+  Panel,
+  TableSkeleton,
+} from '../ui/data-state';
+import { Freshness } from '../ui/freshness';
 import { StatusBadge } from '../ui/status-badge';
 
 export function PoolDetailView({
@@ -30,96 +42,281 @@ export function PoolDetailView({
   address: string;
 }) {
   const [timeframe, setTimeframe] = useState<OhlcvTimeframe>('day');
-
   const detailQuery = usePoolDetailQuery(network, address);
   const snapshotsQuery = usePoolSnapshotsQuery(network, address);
   const eventsQuery = usePoolEventsQuery(network, address);
   const ohlcvQuery = usePoolOhlcvQuery(network, address, timeframe);
 
   if (detailQuery.isLoading) {
-    return <LoadingPanel label="Loading pool details..." />;
+    return <DetailSkeleton />;
   }
 
   if (detailQuery.isError || !detailQuery.data) {
     return (
-      <ErrorPanel
-        title="Pool not found or API unavailable"
-        detail={
-          detailQuery.error instanceof Error
-            ? detailQuery.error.message
-            : 'Unable to load pool details.'
-        }
-      />
+      <div className="space-y-5">
+        <Link href="/pools" className="text-[12px] text-muted hover:text-ink">
+          Pools
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="text-[22px] font-medium tracking-[-0.02em] text-ink">Pool</h1>
+          <Freshness observedAt={null} />
+        </div>
+        <ErrorNotice
+          title="Pool not found or API unavailable"
+          detail={errorMessage(detailQuery.error, 'Unable to load pool details.')}
+          onRetry={() => void detailQuery.refetch()}
+        />
+        <StatGrid pool={null} />
+        <Panel title="Price" description="OHLCV close in USD.">
+          <EmptyState
+            compact
+            title="No chart"
+            description="Candles load with the pool."
+          />
+        </Panel>
+      </div>
     );
   }
 
   const pool = detailQuery.data;
+  const pair = poolPairLabel(pool);
+  const reserveKnown = pool.latestSnapshot?.reserveUsd != null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link href="/pools" className="text-xs text-zinc-400 hover:text-white">
-            ← Back to Pool Explorer
+        <div className="min-w-0">
+          <Link href="/pools" className="text-[12px] text-muted hover:text-ink">
+            Pools
           </Link>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-semibold text-white">
-              {pool.name ?? truncateAddress(pool.address, 6)}
+          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[22px] font-medium tracking-[-0.02em] text-ink">
+              {pair}
             </h1>
             <StatusBadge status={pool.activityStatus} />
           </div>
-          <p className="mt-1 font-mono text-xs text-zinc-400">
-            {pool.dexName ?? pool.dexId} ·{' '}
+          <p className="mt-1 text-[13px] text-ink-secondary">
+            {pool.dexName ?? pool.dexId}
+            <span className="px-1.5 text-faint" aria-hidden="true">
+              ·
+            </span>
+            Created {formatUtcTimestamp(pool.poolCreatedAt)}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            <code className="max-w-full overflow-x-auto font-mono text-[12px] text-muted">
+              {pool.address}
+            </code>
+            <CopyButton value={pool.address} label="Copy" />
             <a
               href={solanaAccountExplorerUrl(pool.address)}
               target="_blank"
               rel="noreferrer"
-              className="text-emerald-400 hover:underline"
+              className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium text-muted hover:bg-surface hover:text-ink"
             >
-              {pool.address}
+              Solscan
+              <ExternalLink className="size-3" aria-hidden="true" />
             </a>
-          </p>
+          </div>
         </div>
-        <div className="text-right text-xs text-zinc-400">
-          <p>Created: {formatUtcTimestamp(pool.poolCreatedAt)}</p>
-          <p>Last observed: {formatUtcTimestamp(pool.lastSeenAt)}</p>
-        </div>
+        <Freshness observedAt={pool.lastSeenAt} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
-          label="Observed Reserve"
-          value={formatUsd(pool.latestSnapshot?.reserveUsd)}
-        />
-        <KpiCard
-          label="24h Volume"
-          value={formatUsd(pool.latestSnapshot?.volume24hUsd)}
-        />
-        <KpiCard
-          label="24h Transactions"
-          value={pool.transactions24h !== null ? String(pool.transactions24h) : '—'}
-        />
-        <KpiCard label="Pool Age" value={formatAgeDays(pool.ageDays)} />
-      </div>
+      <StatGrid pool={pool} accentReserve={reserveKnown} />
 
       <OhlcvChartCard
         candles={ohlcvQuery.data?.data ?? []}
         timeframe={timeframe}
         onTimeframeChange={setTimeframe}
+        loading={ohlcvQuery.isLoading}
+        error={
+          ohlcvQuery.isError
+            ? errorMessage(ohlcvQuery.error, 'Unable to load candles.')
+            : null
+        }
+        onRetry={() => void ohlcvQuery.refetch()}
       />
 
-      {eventsQuery.data ? (
+      {eventsQuery.isLoading ? (
+        <Panel title="LP add / remove history">
+          <ChartSkeleton />
+        </Panel>
+      ) : eventsQuery.isError ? (
+        <ErrorNotice
+          title="Unable to load liquidity events"
+          detail={errorMessage(eventsQuery.error, 'Event request failed.')}
+          onRetry={() => void eventsQuery.refetch()}
+        />
+      ) : eventsQuery.data ? (
         <LiquidityEventsTable eventsResponse={eventsQuery.data} />
       ) : null}
 
-      <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4">
-        <h2 className="text-sm font-semibold text-white">
-          Observed Snapshot History ({snapshotsQuery.data?.data.length ?? 0})
-        </h2>
-        <p className="mt-1 text-xs text-zinc-400">
-          Immutable snapshots recorded by PoolTrace over time.
-        </p>
+      <Panel title="Token composition" description="Base and quote tokens, with the latest observed price.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TokenCard role="Base" token={pool.baseToken} priceUsd={pool.latestSnapshot?.baseTokenPriceUsd} />
+          <TokenCard role="Quote" token={pool.quoteToken} priceUsd={pool.latestSnapshot?.quoteTokenPriceUsd} />
+        </div>
+      </Panel>
+
+      <Panel
+        title="Snapshot history"
+        description="Immutable observations recorded by PoolTrace."
+        bleed
+      >
+        {snapshotsQuery.isLoading ? (
+          <TableSkeleton rows={4} />
+        ) : snapshotsQuery.isError ? (
+          <div className="p-4">
+            <ErrorNotice
+              title="Unable to load snapshots"
+              detail={errorMessage(snapshotsQuery.error, 'Snapshot request failed.')}
+              onRetry={() => void snapshotsQuery.refetch()}
+            />
+          </div>
+        ) : !snapshotsQuery.data || snapshotsQuery.data.data.length === 0 ? (
+          <EmptyState
+            compact
+            title="No snapshots yet"
+            description="Reserve and volume observations appear after the snapshot job runs."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-border text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+                  <th className="h-9 px-4 font-medium">Observed</th>
+                  <th className="h-9 px-3 text-right font-medium">Reserve</th>
+                  <th className="h-9 px-3 text-right font-medium">24h volume</th>
+                  <th className="h-9 px-3 text-right font-medium">Base price</th>
+                  <th className="h-9 pr-4 pl-3 text-right font-medium">Buys / sells</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshotsQuery.data.data.map((snapshot) => (
+                  <tr key={snapshot.id} className="border-b border-border last:border-0">
+                    <td className="h-10 px-4 font-mono text-[12px] tabular-nums text-ink-secondary">
+                      {formatUtcTimestamp(snapshot.observedAt)}
+                    </td>
+                    <td className="h-10 px-3 text-right font-mono text-[12px] tabular-nums text-ink">
+                      {formatUsd(snapshot.reserveUsd)}
+                    </td>
+                    <td className="h-10 px-3 text-right font-mono text-[12px] tabular-nums text-ink">
+                      {formatUsd(snapshot.volume24hUsd)}
+                    </td>
+                    <td className="h-10 px-3 text-right font-mono text-[12px] tabular-nums text-ink">
+                      {formatUsd(snapshot.baseTokenPriceUsd)}
+                    </td>
+                    <td className="h-10 pr-4 pl-3 text-right font-mono text-[12px] tabular-nums text-ink-secondary">
+                      {formatCount(snapshot.buyCount24h)} / {formatCount(snapshot.sellCount24h)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function StatGrid({
+  pool,
+  accentReserve = false,
+}: {
+  pool: PoolDetailDto | null;
+  accentReserve?: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiCard
+        label="Observed reserve"
+        tone={accentReserve ? 'accent' : 'default'}
+        value={formatUsd(pool?.latestSnapshot?.reserveUsd)}
+      />
+      <KpiCard
+        label="24h volume"
+        value={formatUsd(pool?.latestSnapshot?.volume24hUsd)}
+      />
+      <KpiCard
+        label="24h transactions"
+        value={pool?.transactions24h != null ? formatCount(pool.transactions24h) : '—'}
+      />
+      <KpiCard label="Pool age" value={formatAgeDays(pool?.ageDays)} />
+    </div>
+  );
+}
+
+function TokenCard({
+  role,
+  token,
+  priceUsd,
+}: {
+  role: string;
+  token: TokenSummary | null;
+  priceUsd: string | null | undefined;
+}) {
+  return (
+    <div className="rounded-lg border border-border px-3 py-3">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
+        {role}
+      </p>
+      <div className="mt-2 flex items-center gap-2.5">
+        <TokenMark token={token} />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-medium text-ink">
+            {token?.symbol ?? '—'}
+          </p>
+          <p className="truncate text-[12px] text-muted">{token?.name ?? '—'}</p>
+        </div>
       </div>
+      <p className="mt-3 font-mono text-[12px] tabular-nums text-ink-secondary">
+        {formatUsd(priceUsd)}
+      </p>
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        <span className="font-mono text-[12px] text-muted">
+          {token ? truncateAddress(token.address, 6) : '—'}
+        </span>
+        {token ? <CopyButton value={token.address} label="Copy" /> : null}
+      </div>
+    </div>
+  );
+}
+
+function TokenMark({ token }: { token: TokenSummary | null }) {
+  const [failed, setFailed] = useState(false);
+  const symbol = token?.symbol?.slice(0, 1) ?? '?';
+  if (!token?.imageUrl || failed) {
+    return (
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-medium text-muted">
+        {symbol}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={token.imageUrl}
+      alt=""
+      width={28}
+      height={28}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="size-7 shrink-0 rounded-full bg-surface object-cover"
+    />
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-5" role="status" aria-live="polite">
+      <span className="sr-only">Loading pool</span>
+      <div className="h-4 w-16 animate-pulse rounded bg-surface" />
+      <div className="h-8 w-48 animate-pulse rounded bg-surface" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="h-[104px] animate-pulse rounded-lg border border-border bg-surface" />
+        ))}
+      </div>
+      <div className="h-[300px] animate-pulse rounded-lg border border-border bg-surface" />
     </div>
   );
 }
