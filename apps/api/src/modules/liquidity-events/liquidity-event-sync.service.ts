@@ -20,14 +20,24 @@ export interface PoolEventSyncOptions {
   resumeFromCheckpoint?: boolean;
 }
 
+export type SyncResultKind =
+  | 'populated'
+  | 'empty'
+  | 'partial'
+  | 'failed'
+  | 'skipped';
+
 export interface PoolEventSyncResult {
   networkId: string;
   poolAddress: string;
-  status: 'succeeded' | 'partial' | 'skipped';
+  status: 'succeeded' | 'partial' | 'failed' | 'skipped';
+  resultKind: SyncResultKind;
   reason?: string;
   pagesFetched: number;
   apiRequests: number;
+  eventsFetched: number;
   eventsPersisted: number;
+  eventsInserted: number;
   duplicatesSkipped: number;
   nextCursor: string | null;
   completedFullHistory: boolean;
@@ -80,10 +90,13 @@ export class LiquidityEventSyncService {
         networkId,
         poolAddress,
         status: 'skipped',
+        resultKind: 'skipped',
         reason: 'Pool not found in database',
         pagesFetched: 0,
         apiRequests: 0,
+        eventsFetched: 0,
         eventsPersisted: 0,
+        eventsInserted: 0,
         duplicatesSkipped: 0,
         nextCursor: null,
         completedFullHistory: false,
@@ -96,10 +109,13 @@ export class LiquidityEventSyncService {
         networkId,
         poolAddress,
         status: 'skipped',
+        resultKind: 'skipped',
         reason: `DEX ${pool.dexId} does not support Liquidity Events`,
         pagesFetched: 0,
         apiRequests: 0,
+        eventsFetched: 0,
         eventsPersisted: 0,
+        eventsInserted: 0,
         duplicatesSkipped: 0,
         nextCursor: null,
         completedFullHistory: false,
@@ -142,7 +158,9 @@ export class LiquidityEventSyncService {
 
         let pagesFetched = 0;
         let apiRequests = 0;
+        let eventsFetched = 0;
         let eventsPersisted = 0;
+        let eventsInserted = 0;
         let duplicatesSkipped = 0;
         let completedFullHistory = false;
         let earliestEventAt: Date | null = null;
@@ -158,6 +176,11 @@ export class LiquidityEventSyncService {
               networkId,
             );
             apiRequests += 1;
+            eventsFetched += response.data.length;
+
+            const normalizedPageEvents: Array<
+              NonNullable<ReturnType<typeof mapCoinGeckoLiquidityEvent>>
+            > = [];
 
             for (const rawEvent of response.data) {
               const normalized = mapCoinGeckoLiquidityEvent(
@@ -173,19 +196,47 @@ export class LiquidityEventSyncService {
                 continue;
               }
               seenFingerprints.add(normalized.eventFingerprint);
+              normalizedPageEvents.push(normalized);
+            }
 
+            // Detect already-persisted fingerprints in PostgreSQL so re-runs
+            // skip redundant writes and report exact inserted vs skipped counts.
+            const existingFingerprints = new Set<string>();
+            if (
+              normalizedPageEvents.length > 0 &&
+              typeof this.prisma.liquidityEvent.findMany === 'function'
+            ) {
+              const existingRows = await this.prisma.liquidityEvent.findMany({
+                where: {
+                  eventFingerprint: {
+                    in: normalizedPageEvents.map((e) => e.eventFingerprint),
+                  },
+                },
+                select: { eventFingerprint: true },
+              });
+              for (const row of existingRows) {
+                existingFingerprints.add(row.eventFingerprint);
+              }
+            }
+
+            for (const normalized of normalizedPageEvents) {
+              if (
+                earliestEventAt === null ||
+                normalized.blockTimestamp.getTime() < earliestEventAt.getTime()
+              ) {
+                earliestEventAt = normalized.blockTimestamp;
+              }
+
+              if (existingFingerprints.has(normalized.eventFingerprint)) {
+                duplicatesSkipped += 1;
+                continue;
+              }
+
+              // Strictly append-only on eventFingerprint: update: {} guarantees
+              // existing finalized on-chain events are never mutated on race/replay.
               await this.prisma.liquidityEvent.upsert({
                 where: { eventFingerprint: normalized.eventFingerprint },
-                update: {
-                  txHash: normalized.txHash,
-                  txFromAddress: normalized.txFromAddress,
-                  baseTokenAmount: normalized.baseTokenAmount,
-                  quoteTokenAmount: normalized.quoteTokenAmount,
-                  baseTokenPriceUsd: normalized.baseTokenPriceUsd,
-                  quoteTokenPriceUsd: normalized.quoteTokenPriceUsd,
-                  volumeInUsd: normalized.volumeInUsd,
-                  rawPayload: normalized.rawPayload as Prisma.InputJsonValue,
-                },
+                update: {},
                 create: {
                   eventFingerprint: normalized.eventFingerprint,
                   poolId: pool.id,
@@ -203,16 +254,11 @@ export class LiquidityEventSyncService {
               });
 
               eventsPersisted += 1;
-              if (
-                earliestEventAt === null ||
-                normalized.blockTimestamp.getTime() < earliestEventAt.getTime()
-              ) {
-                earliestEventAt = normalized.blockTimestamp;
-              }
+              eventsInserted += 1;
             }
 
             pagesFetched += 1;
-            const nextCursor = extractNextCursor(response.meta);
+            const nextCursor = extractNextCursor(response.meta, response.links);
 
             // Guard against infinite cursor loops
             if (nextCursor && seenCursors.has(nextCursor)) {
@@ -276,13 +322,28 @@ export class LiquidityEventSyncService {
             }),
           ]);
 
+          const resultKind: SyncResultKind = !completedFullHistory
+            ? 'partial'
+            : eventsFetched === 0
+              ? 'empty'
+              : 'populated';
+
+          if (resultKind === 'empty') {
+            this.logger.log(
+              `Liquidity event sync succeeded with empty history (0 events, HTTP 200) for ${poolAddress} on ${networkId}.`,
+            );
+          }
+
           return {
             networkId,
             poolAddress,
             status,
+            resultKind,
             pagesFetched,
             apiRequests,
+            eventsFetched,
             eventsPersisted,
+            eventsInserted,
             duplicatesSkipped,
             nextCursor: completedFullHistory ? null : cursor,
             completedFullHistory,
@@ -329,9 +390,12 @@ export class LiquidityEventSyncService {
               networkId,
               poolAddress,
               status: 'partial',
+              resultKind: 'partial',
               pagesFetched,
               apiRequests,
+              eventsFetched,
               eventsPersisted,
+              eventsInserted,
               duplicatesSkipped,
               nextCursor: cursor,
               completedFullHistory: false,
@@ -353,10 +417,13 @@ export class LiquidityEventSyncService {
         networkId,
         poolAddress,
         status: 'skipped',
+        resultKind: 'skipped',
         reason: 'Sync already in progress for this pool',
         pagesFetched: 0,
         apiRequests: 0,
+        eventsFetched: 0,
         eventsPersisted: 0,
+        eventsInserted: 0,
         duplicatesSkipped: 0,
         nextCursor: null,
         completedFullHistory: false,
@@ -401,10 +468,13 @@ export class LiquidityEventSyncService {
         results.push({
           networkId,
           poolAddress: pool.address,
-          status: 'partial',
+          status: 'failed',
+          resultKind: 'failed',
           pagesFetched: 0,
           apiRequests: 0,
+          eventsFetched: 0,
           eventsPersisted: 0,
+          eventsInserted: 0,
           duplicatesSkipped: 0,
           nextCursor: null,
           completedFullHistory: false,

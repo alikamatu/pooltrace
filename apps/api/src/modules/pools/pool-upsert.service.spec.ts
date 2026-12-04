@@ -58,10 +58,19 @@ function makeBundle(
 }
 
 function createInMemoryPrisma() {
-  const tokens = new Map<string, { id: string; address: string }>();
+  const tokens = new Map<
+    string,
+    { id: string; address: string; name: string | null; imageUrl: string | null }
+  >();
   const pools = new Map<
     string,
-    { id: string; firstSeenAt: Date; lastSeenAt: Date; address: string }
+    {
+      id: string;
+      name: string | null;
+      firstSeenAt: Date;
+      lastSeenAt: Date;
+      address: string;
+    }
   >();
   const snapshots = new Map<
     string,
@@ -74,13 +83,29 @@ function createInMemoryPrisma() {
       upsert: vi.fn(
         async (args: {
           where: { networkId_address: { networkId: string; address: string } };
-          create: { address: string };
+          update: { name?: string; imageUrl?: string };
+          create: {
+            address: string;
+            name: string | null;
+            imageUrl: string | null;
+          };
         }) => {
           const key = `${args.where.networkId_address.networkId}:${args.where.networkId_address.address}`;
           const existing = tokens.get(key);
-          if (existing) return existing;
+          if (existing) {
+            if (args.update.name !== undefined) existing.name = args.update.name;
+            if (args.update.imageUrl !== undefined) {
+              existing.imageUrl = args.update.imageUrl;
+            }
+            return existing;
+          }
           seq += 1;
-          const created = { id: `tok-${seq}`, address: args.create.address };
+          const created = {
+            id: `tok-${seq}`,
+            address: args.create.address,
+            name: args.create.name,
+            imageUrl: args.create.imageUrl,
+          };
           tokens.set(key, created);
           return created;
         },
@@ -90,13 +115,19 @@ function createInMemoryPrisma() {
       upsert: vi.fn(
         async (args: {
           where: { networkId_address: { networkId: string; address: string } };
-          update: { lastSeenAt: Date };
-          create: { address: string; firstSeenAt: Date; lastSeenAt: Date };
+          update: { name?: string; lastSeenAt: Date };
+          create: {
+            address: string;
+            name: string | null;
+            firstSeenAt: Date;
+            lastSeenAt: Date;
+          };
         }) => {
           const key = `${args.where.networkId_address.networkId}:${args.where.networkId_address.address}`;
           const existing = pools.get(key);
           if (existing) {
             // Update must NOT touch firstSeenAt
+            if (args.update.name !== undefined) existing.name = args.update.name;
             existing.lastSeenAt = args.update.lastSeenAt;
             return existing;
           }
@@ -104,6 +135,7 @@ function createInMemoryPrisma() {
           const created = {
             id: `pool-${seq}`,
             address: args.create.address,
+            name: args.create.name,
             firstSeenAt: args.create.firstSeenAt,
             lastSeenAt: args.create.lastSeenAt,
           };
@@ -121,12 +153,14 @@ function createInMemoryPrisma() {
             observedAt: Date;
             reserveUsd: string | null;
           };
-          update: { reserveUsd: string | null };
+          update: { reserveUsd?: string | null };
         }) => {
           const key = `${args.where.poolId_observedAt.poolId}:${args.where.poolId_observedAt.observedAt.toISOString()}`;
           const existing = snapshots.get(key);
           if (existing) {
-            existing.reserveUsd = args.update.reserveUsd;
+            if (args.update.reserveUsd !== undefined) {
+              existing.reserveUsd = args.update.reserveUsd;
+            }
             return { id: existing.id };
           }
           seq += 1;
@@ -210,5 +244,49 @@ describe('PoolUpsertService', () => {
     expect(batch.byDex).toEqual({ pumpswap: 2 });
     expect(pools.size).toBe(2);
     expect(snapshots.size).toBe(2);
+  });
+
+  it('never overwrites an existing historical snapshot on same-timestamp replay and supports metadata-only updates', async () => {
+    const { prisma, pools, tokens, snapshots, tx } = createInMemoryPrisma();
+    const service = new PoolUpsertService(prisma);
+
+    const t1 = new Date('2026-12-04T18:00:00.000Z');
+    const t2 = new Date('2026-12-04T20:00:00.000Z');
+
+    await service.upsertPoolBundle(makeBundle(t1, { reserveUsd: '14413.0594' }));
+
+    // Replaying at the exact same timestamp with altered metrics must NOT mutate t1 snapshot
+    await service.upsertPoolBundle(makeBundle(t1, { reserveUsd: '99999.9999' }));
+    expect(snapshots.size).toBe(1);
+    expect(Array.from(snapshots.values())[0]!.reserveUsd).toBe('14413.0594');
+
+    // Metadata-only update refreshes pool & token metadata without touching pool_snapshots
+    tx.poolSnapshot.upsert.mockClear();
+    const updatedBundle = makeBundle(t2, { reserveUsd: '50000.0000' });
+    updatedBundle.pool.name = 'Jesus Coin / SOL';
+    updatedBundle.baseToken!.name = 'Jesus Coin Updated';
+    updatedBundle.baseToken!.imageUrl = 'https://cdn.example.com/jesus.png';
+
+    await service.upsertPoolMetadata({
+      pool: updatedBundle.pool,
+      baseToken: updatedBundle.baseToken,
+      quoteToken: updatedBundle.quoteToken,
+      observedAt: t2,
+    });
+
+    expect(tx.poolSnapshot.upsert).not.toHaveBeenCalled();
+    expect(snapshots.size).toBe(1);
+    expect(Array.from(snapshots.values())[0]!.reserveUsd).toBe('14413.0594');
+
+    const savedPool = Array.from(pools.values())[0]!;
+    expect(savedPool.name).toBe('Jesus Coin / SOL');
+    expect(savedPool.firstSeenAt.toISOString()).toBe(t1.toISOString());
+    expect(savedPool.lastSeenAt.toISOString()).toBe(t2.toISOString());
+
+    const savedBaseToken = tokens.get(
+      'solana:6vfCAQ2RUERVGih9Gnd7wPxrFd6mYbi73UJVsXHHgLjg',
+    )!;
+    expect(savedBaseToken.name).toBe('Jesus Coin Updated');
+    expect(savedBaseToken.imageUrl).toBe('https://cdn.example.com/jesus.png');
   });
 });

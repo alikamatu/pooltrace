@@ -109,8 +109,9 @@ export interface LiquidityEventFingerprintInput {
 }
 
 /**
- * Canonicalizes decimal strings for deterministic fingerprinting so equivalent
- * representations such as "100.5000" and "100.5" or "0.00" and "0" hash identically.
+ * Canonicalizes decimal strings (including scientific notation) for
+ * deterministic fingerprinting so equivalent representations such as
+ * "100.5000", "100.5", "1e-8", and "0.0000000100" hash identically.
  */
 export function normalizeDecimalForFingerprint(
   value: string | null | undefined,
@@ -119,19 +120,37 @@ export function normalizeDecimalForFingerprint(
     return '';
   }
   const trimmed = value.trim();
-  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+  const match = trimmed.match(/^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/);
+  if (!match) {
     return trimmed;
   }
-  const negative = trimmed.startsWith('-');
-  const unsigned = negative ? trimmed.slice(1) : trimmed;
-  const [rawInt = '0', rawFrac] = unsigned.split('.');
-  const intPart = rawInt.replace(/^0+(?=\d)/, '') || '0';
-  const fracPart = rawFrac ? rawFrac.replace(/0+$/, '') : '';
+
+  const sign = match[1] === '-' ? '-' : '';
+  const rawInt = match[2] ?? '0';
+  const rawFrac = match[3] ?? '';
+  const exponent = match[4] ? Number.parseInt(match[4], 10) : 0;
+
+  let digits = `${rawInt}${rawFrac}`;
+  const decimalPos = rawInt.length + exponent;
+
+  let fixed: string;
+  if (decimalPos <= 0) {
+    fixed = `0.${'0'.repeat(-decimalPos)}${digits}`;
+  } else if (decimalPos >= digits.length) {
+    fixed = `${digits}${'0'.repeat(decimalPos - digits.length)}`;
+  } else {
+    fixed = `${digits.slice(0, decimalPos)}.${digits.slice(decimalPos)}`;
+  }
+
+  const [intRaw = '0', fracRaw] = fixed.split('.');
+  const intPart = intRaw.replace(/^0+(?=\d)/, '') || '0';
+  const fracPart = fracRaw ? fracRaw.replace(/0+$/, '') : '';
   const combined = fracPart.length > 0 ? `${intPart}.${fracPart}` : intPart;
+
   if (combined === '0') {
     return '0';
   }
-  return negative ? `-${combined}` : combined;
+  return `${sign}${combined}`;
 }
 
 /**

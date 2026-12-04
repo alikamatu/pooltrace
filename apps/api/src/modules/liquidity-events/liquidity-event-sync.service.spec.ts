@@ -263,4 +263,144 @@ describe('LiquidityEventSyncService cursor pagination', () => {
     expect(result.status).toBe('skipped');
     expect(getLiquidityEvents).not.toHaveBeenCalled();
   });
+
+  it('skips already-persisted event fingerprints on re-ingestion without mutating existing rows', async () => {
+    const { poolAddress, events } = loadRealEvents();
+    const persisted = new Set<string>();
+
+    const pool = {
+      id: 'pool-uuid-1',
+      networkId: 'solana',
+      address: poolAddress,
+      dexId: 'pumpswap',
+      poolCreatedAt: new Date('2026-12-04T17:00:00.000Z'),
+      eventCoverageStartAt: null,
+      dex: { supportsLiquidityEvents: true },
+    };
+
+    const eventFindMany = vi.fn(
+      async (args: { where: { eventFingerprint: { in: string[] } } }) =>
+        args.where.eventFingerprint.in
+          .filter((fp) => persisted.has(fp))
+          .map((fp) => ({ eventFingerprint: fp })),
+    );
+    const eventUpsert = vi.fn(
+      async (args: {
+        where: { eventFingerprint: string };
+        update: Record<string, unknown>;
+      }) => {
+        expect(args.update).toEqual({});
+        persisted.add(args.where.eventFingerprint);
+        return args;
+      },
+    );
+
+    const prisma = {
+      pool: {
+        findUnique: vi.fn().mockResolvedValue(pool),
+        update: vi.fn().mockResolvedValue(pool),
+      },
+      syncState: {
+        upsert: vi
+          .fn()
+          .mockResolvedValue({ id: 'state-uuid-1', nextCursor: null }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      syncRun: {
+        create: vi.fn().mockResolvedValue({ id: 'run-uuid-1' }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      liquidityEvent: { findMany: eventFindMany, upsert: eventUpsert },
+      $transaction: vi.fn().mockResolvedValue([]),
+    } as unknown as PrismaService;
+
+    const getLiquidityEvents = vi
+      .fn()
+      .mockResolvedValue({ data: events.slice(0, 2), meta: { next_cursor: null } });
+
+    const service = new LiquidityEventSyncService(
+      prisma,
+      { getLiquidityEvents } as unknown as CoinGeckoClient,
+      { networkId: 'solana', hasApiKey: () => true } as unknown as CoinGeckoConfig,
+    );
+
+    const run1 = await service.syncPoolEvents('solana', poolAddress);
+    expect(run1.eventsInserted).toBe(2);
+    expect(run1.duplicatesSkipped).toBe(0);
+    expect(eventUpsert).toHaveBeenCalledTimes(2);
+
+    // Second run with the exact same upstream events skips all 2 with zero writes
+    const run2 = await service.syncPoolEvents('solana', poolAddress);
+    expect(run2.status).toBe('succeeded');
+    expect(run2.resultKind).toBe('populated');
+    expect(run2.eventsFetched).toBe(2);
+    expect(run2.eventsInserted).toBe(0);
+    expect(run2.duplicatesSkipped).toBe(2);
+    expect(eventUpsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('tracks HTTP 200 empty results (resultKind=empty, status=succeeded) separately from failed HTTP requests', async () => {
+    const {
+      service,
+      getLiquidityEvents,
+      syncRunUpdate,
+      syncStateUpdate,
+      poolUpdate,
+    } = createMocks();
+
+    // Case 1: Legitimate HTTP 200 empty event history
+    getLiquidityEvents.mockResolvedValueOnce({
+      data: [],
+      meta: { next_cursor: null },
+    });
+
+    const emptyResult = await service.syncPoolEvents(
+      'solana',
+      'Benp4uHpQn9AiStcYkUvD5cwfEFm6Rufy9rsyzXm1PGg',
+    );
+
+    expect(emptyResult.status).toBe('succeeded');
+    expect(emptyResult.resultKind).toBe('empty');
+    expect(emptyResult.eventsFetched).toBe(0);
+    expect(emptyResult.completedFullHistory).toBe(true);
+    expect(poolUpdate).toHaveBeenCalledTimes(1);
+    expect(syncRunUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'succeeded' }),
+      }),
+    );
+    expect(syncStateUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          nextCursor: null,
+          lastErrorCode: null,
+          lastErrorMessage: null,
+        }),
+      }),
+    );
+
+    // Case 2: Failed HTTP request on page 1 must record failed, not empty
+    poolUpdate.mockClear();
+    syncRunUpdate.mockClear();
+    getLiquidityEvents.mockRejectedValueOnce(
+      new CoinGeckoApiError('Upstream 503 Service Unavailable', 503, true),
+    );
+
+    await expect(
+      service.syncPoolEvents(
+        'solana',
+        'Benp4uHpQn9AiStcYkUvD5cwfEFm6Rufy9rsyzXm1PGg',
+      ),
+    ).rejects.toThrow(CoinGeckoApiError);
+
+    expect(poolUpdate).not.toHaveBeenCalled();
+    expect(syncRunUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'failed',
+          errorCode: 'HTTP_503',
+        }),
+      }),
+    );
+  });
 });

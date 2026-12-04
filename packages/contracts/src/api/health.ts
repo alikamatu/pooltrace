@@ -34,6 +34,7 @@ export type SyncRunDto = z.infer<typeof SyncRunDtoSchema>;
 export const SyncResourceStatusDtoSchema = z.object({
   resourceKey: z.string(),
   lastStatus: SyncRunStatusSchema.nullable(),
+  isEmptyResult: z.boolean(),
   hasPendingCursor: z.boolean(),
   lastSuccessfulAt: z.string().datetime().nullable(),
   lastAttemptedAt: z.string().datetime().nullable(),
@@ -48,6 +49,9 @@ export type SyncResourceStatusDto = z.infer<typeof SyncResourceStatusDtoSchema>;
 export const SyncStatusResponseSchema = z.object({
   totalResources: z.number().int().nonnegative(),
   healthyResources: z.number().int().nonnegative(),
+  emptyResultResources: z.number().int().nonnegative(),
+  failedResources: z.number().int().nonnegative(),
+  partialResources: z.number().int().nonnegative(),
   failingOrPartialResources: z.number().int().nonnegative(),
   totalApiRequestsLast24h: z.number().int().nonnegative(),
   lastSuccessfulSyncAt: z.string().datetime().nullable(),

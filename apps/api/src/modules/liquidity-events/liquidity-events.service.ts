@@ -1,10 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { PoolEventsResponse } from '@pooltrace/contracts';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  LiquidityEventKindSchema,
+  type PoolEventsResponse,
+} from '@pooltrace/contracts';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
+
+const HighPrecisionDecimal = Prisma.Decimal.clone({ precision: 80 });
 
 @Injectable()
 export class LiquidityEventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+  ) {}
 
   async listPoolEvents(
     network: string,
@@ -50,11 +58,13 @@ export class LiquidityEventsService {
 
     const addGroup = allSums.find((row) => row.kind === 'add');
     const removeGroup = allSums.find((row) => row.kind === 'remove');
-    const grossAdds = Number(addGroup?._sum.volumeInUsd?.toString() ?? '0');
-    const grossRemovals = Number(
+    const grossAdds = new HighPrecisionDecimal(
+      addGroup?._sum.volumeInUsd?.toString() ?? '0',
+    );
+    const grossRemovals = new HighPrecisionDecimal(
       removeGroup?._sum.volumeInUsd?.toString() ?? '0',
     );
-    const netFlow = grossAdds - grossRemovals;
+    const netFlow = grossAdds.minus(grossRemovals);
 
     return {
       networkId: pool.networkId,
@@ -73,7 +83,7 @@ export class LiquidityEventsService {
         txHash: row.txHash,
         txFromAddress: row.txFromAddress,
         blockTimestamp: row.blockTimestamp.toISOString(),
-        kind: row.kind === 'remove' ? 'remove' : 'add',
+        kind: LiquidityEventKindSchema.parse(row.kind),
         baseTokenAmount: row.baseTokenAmount?.toString() ?? null,
         quoteTokenAmount: row.quoteTokenAmount?.toString() ?? null,
         baseTokenPriceUsd: row.baseTokenPriceUsd?.toString() ?? null,

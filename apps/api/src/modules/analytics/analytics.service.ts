@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   CohortAnalyticsResponse,
   CohortQuery,
@@ -6,6 +6,7 @@ import type {
   DexComparisonResponse,
   OverviewResponse,
 } from '@pooltrace/contracts';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
   classifyPoolActivity,
@@ -15,11 +16,13 @@ import {
 } from '../../common/utils/activity-classifier';
 import { PoolsService } from '../pools/pools.service';
 
+const HighPrecisionDecimal = Prisma.Decimal.clone({ precision: 80 });
+
 @Injectable()
 export class AnalyticsService {
   constructor(
-    private readonly prisma: PrismaService,
-    private readonly poolsService: PoolsService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(PoolsService) private readonly poolsService: PoolsService,
   ) {}
 
   async getOverview(network = 'solana'): Promise<OverviewResponse> {
@@ -60,7 +63,7 @@ export class AnalyticsService {
 
     let classifiablePools = 0;
     let activePools = 0;
-    let observedReserveTotal = 0;
+    let observedReserveTotal = new HighPrecisionDecimal(0);
     let classifiable7d = 0;
     let active7d = 0;
     let classifiable30d = 0;
@@ -69,7 +72,9 @@ export class AnalyticsService {
     for (const pool of pools) {
       const latest = pool.snapshots[0] ?? null;
       if (latest?.reserveUsd) {
-        observedReserveTotal += Number(latest.reserveUsd.toString());
+        observedReserveTotal = observedReserveTotal.plus(
+          latest.reserveUsd.toString(),
+        );
       }
 
       const status = classifyPoolActivity(
@@ -106,10 +111,13 @@ export class AnalyticsService {
 
     const addGroup = eventGroups.find((g) => g.kind === 'add');
     const removeGroup = eventGroups.find((g) => g.kind === 'remove');
-    const grossAdds = Number(addGroup?._sum.volumeInUsd?.toString() ?? '0');
-    const grossRemovals = Number(
+    const grossAdds = new HighPrecisionDecimal(
+      addGroup?._sum.volumeInUsd?.toString() ?? '0',
+    );
+    const grossRemovals = new HighPrecisionDecimal(
       removeGroup?._sum.volumeInUsd?.toString() ?? '0',
     );
+    const netLpFlow = grossAdds.minus(grossRemovals);
     const eventCount =
       (addGroup?._count._all ?? 0) + (removeGroup?._count._all ?? 0);
 
@@ -129,7 +137,7 @@ export class AnalyticsService {
       lpEventFlow: {
         grossAddsUsd: grossAdds.toFixed(2),
         grossRemovalsUsd: grossRemovals.toFixed(2),
-        netLpEventFlowUsd: (grossAdds - grossRemovals).toFixed(2),
+        netLpEventFlowUsd: netLpFlow.toFixed(2),
         eventCount,
         supportedDexIds: eventSupportedDexIds,
         windowLabel: 'All observed events on supported DEXs',
@@ -278,16 +286,16 @@ export class AnalyticsService {
           where: { pool: { networkId: network, dexId: dex.dexId } },
           _sum: { volumeInUsd: true },
         });
-        const adds = Number(
+        const adds = new HighPrecisionDecimal(
           sums.find((s) => s.kind === 'add')?._sum.volumeInUsd?.toString() ?? '0',
         );
-        const removals = Number(
+        const removals = new HighPrecisionDecimal(
           sums.find((s) => s.kind === 'remove')?._sum.volumeInUsd?.toString() ??
             '0',
         );
         grossAddsUsd = adds.toFixed(2);
         grossRemovalsUsd = removals.toFixed(2);
-        netLpEventFlowUsd = (adds - removals).toFixed(2);
+        netLpEventFlowUsd = adds.minus(removals).toFixed(2);
       }
 
       items.push({

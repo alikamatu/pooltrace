@@ -87,6 +87,7 @@ describe('Request validation, timeouts, and error handling', () => {
     expect(ohlcvPipe.transform({ timeframe: 'hour', limit: '48' })).toEqual({
       timeframe: 'hour',
       limit: 48,
+      refresh: false,
     });
     expect(() => ohlcvPipe.transform({ timeframe: 'year' })).toThrow(
       BadRequestException,

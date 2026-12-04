@@ -17,17 +17,35 @@ export function parsePageCheckpoint(
 }
 
 /**
- * Extracts a normalized non-empty next cursor from CoinGecko's meta envelope.
+ * Extracts a normalized non-empty next cursor from CoinGecko's meta envelope,
+ * falling back to the `cursor` query parameter on `links.next` when present.
  */
 export function extractNextCursor(
   meta: { next_cursor?: string | null } | null | undefined,
+  links?: { next?: string | null } | null,
 ): string | null {
   const raw = meta?.next_cursor;
-  if (typeof raw !== 'string') {
-    return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0) {
+      return trimmed;
+    }
   }
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+
+  const nextLink = links?.next;
+  if (typeof nextLink === 'string' && nextLink.trim().length > 0) {
+    try {
+      const parsed = new URL(nextLink, 'https://pro-api.coingecko.com');
+      const linkCursor = parsed.searchParams.get('cursor')?.trim();
+      if (linkCursor) {
+        return linkCursor;
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 const DECIMAL_STRING_REGEX = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+const NON_NEGATIVE_DECIMAL_STRING_REGEX = /^\d+(\.\d+)?([eE][+-]?\d+)?$/;
 
 const NullableDecimalStringSchema = z
   .union([z.string(), z.number()])
@@ -32,6 +33,50 @@ const NullableDecimalStringSchema = z
     const str = typeof val === 'number' ? String(val) : val.trim();
     return str.length > 0 ? str : null;
   });
+
+const NullableNonNegativeDecimalStringSchema = z
+  .union([z.string(), z.number()])
+  .nullable()
+  .optional()
+  .superRefine((val, ctx) => {
+    if (val === null || val === undefined) {
+      return;
+    }
+    if (typeof val === 'number') {
+      if (!Number.isFinite(val) || val < 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Numeric value must be finite and non-negative',
+        });
+      }
+      return;
+    }
+    const trimmed = val.trim();
+    if (trimmed.length > 0 && !NON_NEGATIVE_DECIMAL_STRING_REGEX.test(trimmed)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Invalid non-negative decimal string: "${trimmed}"`,
+      });
+    }
+  })
+  .transform((val) => {
+    if (val === null || val === undefined) return null;
+    const str = typeof val === 'number' ? String(val) : val.trim();
+    return str.length > 0 ? str : null;
+  });
+
+const NullablePercentage0To100Schema = NullableNonNegativeDecimalStringSchema.superRefine(
+  (val, ctx) => {
+    if (val === null) return;
+    const num = Number(val);
+    if (!Number.isFinite(num) || num < 0 || num > 100) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Percentage must be between 0 and 100, received "${val}"`,
+      });
+    }
+  },
+);
 
 const UtcTimestampSchema = z
   .union([z.string(), z.number()])
@@ -134,7 +179,58 @@ export const CoinGeckoIncludedResourceSchema = z
     attributes: z.record(z.unknown()),
     relationships: z.record(z.unknown()).optional(),
   })
-  .passthrough();
+  .passthrough()
+  .superRefine((resource, ctx) => {
+    if (resource.type !== 'token') {
+      return;
+    }
+    const attrs = resource.attributes;
+    if (attrs.decimals !== undefined && attrs.decimals !== null) {
+      if (
+        typeof attrs.decimals !== 'number' ||
+        !Number.isInteger(attrs.decimals) ||
+        attrs.decimals < 0 ||
+        attrs.decimals > 18
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['attributes', 'decimals'],
+          message: `Invalid token decimals: ${String(attrs.decimals)}`,
+        });
+      }
+    }
+    if (attrs.address !== undefined && attrs.address !== null) {
+      if (typeof attrs.address !== 'string' || attrs.address.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['attributes', 'address'],
+          message: 'Token address must be a non-empty string when present',
+        });
+      }
+    }
+    if (attrs.image_url !== undefined && attrs.image_url !== null) {
+      if (typeof attrs.image_url !== 'string') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['attributes', 'image_url'],
+          message: 'Token image_url must be a string or null',
+        });
+      } else {
+        const trimmed = attrs.image_url.trim();
+        if (
+          trimmed.length > 0 &&
+          trimmed !== 'missing.png' &&
+          !/^https?:\/\//i.test(trimmed)
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['attributes', 'image_url'],
+            message: `Invalid token image_url: "${trimmed}"`,
+          });
+        }
+      }
+    }
+  });
 
 export const CoinGeckoPoolAttributesSchema = z
   .object({
@@ -142,29 +238,29 @@ export const CoinGeckoPoolAttributesSchema = z
     name: z.string().nullable().optional(),
     pool_name: z.string().nullable().optional(),
     pool_created_at: NullableUtcTimestampSchema,
-    reserve_in_usd: NullableDecimalStringSchema,
-    fdv_usd: NullableDecimalStringSchema,
-    market_cap_usd: NullableDecimalStringSchema,
-    base_token_price_usd: NullableDecimalStringSchema,
-    quote_token_price_usd: NullableDecimalStringSchema,
-    base_token_price_native_currency: NullableDecimalStringSchema,
-    quote_token_price_native_currency: NullableDecimalStringSchema,
-    base_token_price_quote_token: NullableDecimalStringSchema,
-    quote_token_price_base_token: NullableDecimalStringSchema,
-    base_token_balance: NullableDecimalStringSchema,
-    quote_token_balance: NullableDecimalStringSchema,
-    base_token_liquidity_usd: NullableDecimalStringSchema,
-    quote_token_liquidity_usd: NullableDecimalStringSchema,
-    locked_liquidity_percentage: NullableDecimalStringSchema,
-    pool_fee_percentage: NullableDecimalStringSchema,
+    reserve_in_usd: NullableNonNegativeDecimalStringSchema,
+    fdv_usd: NullableNonNegativeDecimalStringSchema,
+    market_cap_usd: NullableNonNegativeDecimalStringSchema,
+    base_token_price_usd: NullableNonNegativeDecimalStringSchema,
+    quote_token_price_usd: NullableNonNegativeDecimalStringSchema,
+    base_token_price_native_currency: NullableNonNegativeDecimalStringSchema,
+    quote_token_price_native_currency: NullableNonNegativeDecimalStringSchema,
+    base_token_price_quote_token: NullableNonNegativeDecimalStringSchema,
+    quote_token_price_base_token: NullableNonNegativeDecimalStringSchema,
+    base_token_balance: NullableNonNegativeDecimalStringSchema,
+    quote_token_balance: NullableNonNegativeDecimalStringSchema,
+    base_token_liquidity_usd: NullableNonNegativeDecimalStringSchema,
+    quote_token_liquidity_usd: NullableNonNegativeDecimalStringSchema,
+    locked_liquidity_percentage: NullablePercentage0To100Schema,
+    pool_fee_percentage: NullablePercentage0To100Schema,
     volume_usd: z
       .object({
-        m5: NullableDecimalStringSchema,
-        m15: NullableDecimalStringSchema,
-        m30: NullableDecimalStringSchema,
-        h1: NullableDecimalStringSchema,
-        h6: NullableDecimalStringSchema,
-        h24: NullableDecimalStringSchema,
+        m5: NullableNonNegativeDecimalStringSchema,
+        m15: NullableNonNegativeDecimalStringSchema,
+        m30: NullableNonNegativeDecimalStringSchema,
+        h1: NullableNonNegativeDecimalStringSchema,
+        h6: NullableNonNegativeDecimalStringSchema,
+        h24: NullableNonNegativeDecimalStringSchema,
       })
       .passthrough()
       .nullable()
@@ -229,12 +325,12 @@ export const CoinGeckoLiquidityEventAttributesSchema = z
       .transform((val) => val.trim().toLowerCase())
       .pipe(z.enum(['add', 'remove'])),
     base_token_address: z.string().nullable().optional(),
-    base_token_amount: NullableDecimalStringSchema,
+    base_token_amount: NullableNonNegativeDecimalStringSchema,
     quote_token_address: z.string().nullable().optional(),
-    quote_token_amount: NullableDecimalStringSchema,
-    base_token_price_in_usd: NullableDecimalStringSchema,
-    quote_token_price_in_usd: NullableDecimalStringSchema,
-    volume_in_usd: NullableDecimalStringSchema,
+    quote_token_amount: NullableNonNegativeDecimalStringSchema,
+    base_token_price_in_usd: NullableNonNegativeDecimalStringSchema,
+    quote_token_price_in_usd: NullableNonNegativeDecimalStringSchema,
+    volume_in_usd: NullableNonNegativeDecimalStringSchema,
   })
   .passthrough();
 
@@ -261,15 +357,33 @@ export const CoinGeckoLiquidityEventsResponseSchema = z
 
 export const CoinGeckoOhlcvTupleSchema = z
   .tuple([
-    z.number().finite().positive(),
-    z.number().finite(),
-    z.number().finite(),
-    z.number().finite(),
-    z.number().finite(),
+    z.number().int().positive(),
+    z.number().finite().nonnegative(),
+    z.number().finite().nonnegative(),
+    z.number().finite().nonnegative(),
+    z.number().finite().nonnegative(),
     z.number().finite().nonnegative(),
   ])
-  .refine(([, , high, low]) => high + 1e-12 >= low, {
-    message: 'OHLCV candle high must be >= low',
+  .superRefine(([, open, high, low, close], ctx) => {
+    const eps = 1e-12;
+    if (high + eps < low) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'OHLCV candle high must be >= low',
+      });
+    }
+    if (open + eps < low || open - eps > high) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'OHLCV candle open must lie within [low, high]',
+      });
+    }
+    if (close + eps < low || close - eps > high) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'OHLCV candle close must lie within [low, high]',
+      });
+    }
   });
 
 export const CoinGeckoOhlcvResponseSchema = z

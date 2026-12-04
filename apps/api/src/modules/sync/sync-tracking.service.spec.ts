@@ -143,4 +143,101 @@ describe('Structured operational logging & SyncTrackingService', () => {
     expect(poolRes.lastErrorMessage).toBe('Rate limited with [REDACTED]');
     expect(poolRes.lastErrorMessage).not.toContain('CG-HiddenKey123456');
   });
+
+  it('tracks succeeded empty pool-events resources separately from failed requests in sync status summary', async () => {
+    const now = new Date();
+    const prisma = {
+      syncState: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            resourceKey: 'pool-events:solana:PopulatedPoolAddr11111111111111111111111',
+            nextCursor: null,
+            lastSuccessfulAt: now,
+            lastAttemptedAt: now,
+            lastErrorCode: null,
+            lastErrorMessage: null,
+            runs: [
+              {
+                id: '11111111-1111-1111-1111-111111111111',
+                status: 'succeeded',
+                startedAt: now,
+                endedAt: now,
+                apiRequests: 1,
+                errorCode: null,
+                errorMessage: null,
+              },
+            ],
+          },
+          {
+            resourceKey: 'pool-events:solana:EmptyLockedPoolAddr111111111111111111111',
+            nextCursor: null,
+            lastSuccessfulAt: now,
+            lastAttemptedAt: now,
+            lastErrorCode: null,
+            lastErrorMessage: null,
+            runs: [
+              {
+                id: '22222222-2222-2222-2222-222222222222',
+                status: 'succeeded',
+                startedAt: now,
+                endedAt: now,
+                apiRequests: 1,
+                errorCode: null,
+                errorMessage: null,
+              },
+            ],
+          },
+          {
+            resourceKey: 'pool-events:solana:FailedPoolAddr11111111111111111111111111',
+            nextCursor: null,
+            lastSuccessfulAt: null,
+            lastAttemptedAt: now,
+            lastErrorCode: 'HTTP_503',
+            lastErrorMessage: 'Service unavailable',
+            runs: [
+              {
+                id: '33333333-3333-3333-3333-333333333333',
+                status: 'failed',
+                startedAt: now,
+                endedAt: now,
+                apiRequests: 1,
+                errorCode: 'HTTP_503',
+                errorMessage: 'Service unavailable',
+              },
+            ],
+          },
+        ]),
+      },
+      syncRun: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { apiRequests: 3 } }),
+      },
+      pool: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            networkId: 'solana',
+            address: 'PopulatedPoolAddr11111111111111111111111',
+          },
+        ]),
+      },
+      poolOhlcvCandle: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as PrismaService;
+
+    const service = new SyncTrackingService(prisma);
+    const summary = await service.getSyncStatusSummary();
+
+    expect(summary.totalResources).toBe(3);
+    expect(summary.healthyResources).toBe(2);
+    expect(summary.emptyResultResources).toBe(1);
+    expect(summary.failedResources).toBe(1);
+    expect(summary.partialResources).toBe(0);
+    expect(summary.failingOrPartialResources).toBe(1);
+
+    expect(summary.resources[0]?.isEmptyResult).toBe(false);
+    expect(summary.resources[1]?.isEmptyResult).toBe(true);
+    expect(summary.resources[1]?.lastStatus).toBe('succeeded');
+    expect(summary.resources[2]?.isEmptyResult).toBe(false);
+    expect(summary.resources[2]?.lastStatus).toBe('failed');
+  });
 });

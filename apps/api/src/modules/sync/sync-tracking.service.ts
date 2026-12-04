@@ -141,24 +141,29 @@ export class SyncTrackingService {
     const now = new Date();
     const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-    const [states, apiRequestsAgg] = await Promise.all([
-      this.prisma.syncState.findMany({
-        orderBy: [{ lastAttemptedAt: 'desc' }, { resourceKey: 'asc' }],
-        include: {
-          runs: {
-            orderBy: { startedAt: 'desc' },
-            take: Math.min(Math.max(1, recentRunsPerResource), 20),
+    const [states, apiRequestsAgg, populatedEventResources, populatedOhlcvResources] =
+      await Promise.all([
+        this.prisma.syncState.findMany({
+          orderBy: [{ lastAttemptedAt: 'desc' }, { resourceKey: 'asc' }],
+          include: {
+            runs: {
+              orderBy: { startedAt: 'desc' },
+              take: Math.min(Math.max(1, recentRunsPerResource), 20),
+            },
           },
-        },
-      }),
-      this.prisma.syncRun.aggregate({
-        where: { startedAt: { gte: last24h } },
-        _sum: { apiRequests: true },
-      }),
-    ]);
+        }),
+        this.prisma.syncRun.aggregate({
+          where: { startedAt: { gte: last24h } },
+          _sum: { apiRequests: true },
+        }),
+        this.findPopulatedEventResourceKeys(),
+        this.findPopulatedOhlcvResourceKeys(),
+      ]);
 
     let healthyResources = 0;
-    let failingOrPartialResources = 0;
+    let emptyResultResources = 0;
+    let failedResources = 0;
+    let partialResources = 0;
     let latestSuccessMs: number | null = null;
 
     const resources: SyncResourceStatusDto[] = states.map((state) => {
@@ -178,10 +183,22 @@ export class SyncTrackingService {
       }));
 
       const lastStatus = recentRuns[0]?.status ?? null;
+      const isEmptyResult =
+        lastStatus === 'succeeded' &&
+        ((state.resourceKey.startsWith('pool-events:') &&
+          !populatedEventResources.has(state.resourceKey)) ||
+          (state.resourceKey.startsWith('pool-ohlcv:') &&
+            !populatedOhlcvResources.has(state.resourceKey)));
+
       if (lastStatus === 'succeeded') {
         healthyResources += 1;
-      } else if (lastStatus === 'failed' || lastStatus === 'partial') {
-        failingOrPartialResources += 1;
+        if (isEmptyResult) {
+          emptyResultResources += 1;
+        }
+      } else if (lastStatus === 'failed') {
+        failedResources += 1;
+      } else if (lastStatus === 'partial') {
+        partialResources += 1;
       }
 
       if (state.lastSuccessfulAt) {
@@ -203,6 +220,7 @@ export class SyncTrackingService {
       return {
         resourceKey: state.resourceKey,
         lastStatus,
+        isEmptyResult,
         hasPendingCursor: Boolean(state.nextCursor),
         lastSuccessfulAt: state.lastSuccessfulAt?.toISOString() ?? null,
         lastAttemptedAt: state.lastAttemptedAt?.toISOString() ?? null,
@@ -218,12 +236,46 @@ export class SyncTrackingService {
     return {
       totalResources: resources.length,
       healthyResources,
-      failingOrPartialResources,
+      emptyResultResources,
+      failedResources,
+      partialResources,
+      failingOrPartialResources: failedResources + partialResources,
       totalApiRequestsLast24h: apiRequestsAgg._sum.apiRequests ?? 0,
       lastSuccessfulSyncAt:
         latestSuccessMs !== null ? new Date(latestSuccessMs).toISOString() : null,
       resources,
       asOf: now.toISOString(),
     };
+  }
+
+  private async findPopulatedEventResourceKeys(): Promise<Set<string>> {
+    if (typeof this.prisma.pool?.findMany !== 'function') {
+      return new Set<string>();
+    }
+    const poolsWithEvents = await this.prisma.pool.findMany({
+      where: { liquidityEvents: { some: {} } },
+      select: { networkId: true, address: true },
+    });
+    return new Set(
+      poolsWithEvents.map((p) => `pool-events:${p.networkId}:${p.address}`),
+    );
+  }
+
+  private async findPopulatedOhlcvResourceKeys(): Promise<Set<string>> {
+    if (typeof this.prisma.poolOhlcvCandle?.findMany !== 'function') {
+      return new Set<string>();
+    }
+    const candlePools = await this.prisma.poolOhlcvCandle.findMany({
+      distinct: ['poolId', 'timeframe'],
+      select: {
+        timeframe: true,
+        pool: { select: { networkId: true, address: true } },
+      },
+    });
+    return new Set(
+      candlePools.map(
+        (c) => `pool-ohlcv:${c.pool.networkId}:${c.pool.address}:${c.timeframe}`,
+      ),
+    );
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PoolEventsResponse } from '@pooltrace/contracts';
 import {
@@ -14,6 +14,7 @@ import { LiquidityEventsService } from './liquidity-events.service';
 @Controller('pools/:network/:address/events')
 export class LiquidityEventsController {
   constructor(
+    @Inject(LiquidityEventsService)
     private readonly liquidityEventsService: LiquidityEventsService,
   ) {}
 

@@ -112,9 +112,55 @@ describe('CoinGecko external response Zod validation (strict invariants)', () =>
     expect(
       CoinGeckoLiquidityEventsResponseSchema.safeParse(badTime).success,
     ).toBe(false);
+
+    const negativeVolEvent = {
+      data: [
+        {
+          id: 'ev_3',
+          type: 'liquidity_event',
+          attributes: {
+            block_timestamp: '2026-12-04T18:32:28Z',
+            kind: 'remove',
+            volume_in_usd: '-500.00',
+          },
+        },
+      ],
+    };
+    expect(
+      CoinGeckoLiquidityEventsResponseSchema.safeParse(negativeVolEvent).success,
+    ).toBe(false);
+
+    const normalizedAddRemove = CoinGeckoLiquidityEventsResponseSchema.parse({
+      data: [
+        {
+          id: 'ev_4',
+          type: 'liquidity_event',
+          attributes: {
+            block_timestamp: '2026-12-04T18:32:28Z',
+            kind: ' ADD ',
+            base_token_amount: '100',
+            quote_token_amount: '1.5',
+            volume_in_usd: '200.00',
+          },
+        },
+        {
+          id: 'ev_5',
+          type: 'liquidity_event',
+          attributes: {
+            block_timestamp: '2026-12-04T18:35:00Z',
+            kind: 'REMOVE',
+            base_token_amount: '100',
+            quote_token_amount: '1.5',
+            volume_in_usd: '200.00',
+          },
+        },
+      ],
+    });
+    expect(normalizedAddRemove.data[0]?.attributes.kind).toBe('add');
+    expect(normalizedAddRemove.data[1]?.attributes.kind).toBe('remove');
   });
 
-  it('rejects OHLCV candles where high < low or volume is negative', () => {
+  it('rejects OHLCV candles with inverted high/low, open/close outside [low, high], non-integer timestamp, or negative price/volume', () => {
     const invertedHighLow = {
       data: {
         type: 'ohlcv_request_response',
@@ -125,6 +171,54 @@ describe('CoinGecko external response Zod validation (strict invariants)', () =>
     };
     expect(
       CoinGeckoOhlcvResponseSchema.safeParse(invertedHighLow).success,
+    ).toBe(false);
+
+    const openOutsideRange = {
+      data: {
+        type: 'ohlcv_request_response',
+        attributes: {
+          ohlcv_list: [[1795910400, 20, 15, 8, 12, 100]],
+        },
+      },
+    };
+    expect(
+      CoinGeckoOhlcvResponseSchema.safeParse(openOutsideRange).success,
+    ).toBe(false);
+
+    const closeOutsideRange = {
+      data: {
+        type: 'ohlcv_request_response',
+        attributes: {
+          ohlcv_list: [[1795910400, 10, 15, 8, 2, 100]],
+        },
+      },
+    };
+    expect(
+      CoinGeckoOhlcvResponseSchema.safeParse(closeOutsideRange).success,
+    ).toBe(false);
+
+    const fractionalTimestamp = {
+      data: {
+        type: 'ohlcv_request_response',
+        attributes: {
+          ohlcv_list: [[1795910400.5, 10, 15, 8, 12, 100]],
+        },
+      },
+    };
+    expect(
+      CoinGeckoOhlcvResponseSchema.safeParse(fractionalTimestamp).success,
+    ).toBe(false);
+
+    const negativePrice = {
+      data: {
+        type: 'ohlcv_request_response',
+        attributes: {
+          ohlcv_list: [[1795910400, -1, 15, -2, 12, 100]],
+        },
+      },
+    };
+    expect(
+      CoinGeckoOhlcvResponseSchema.safeParse(negativePrice).success,
     ).toBe(false);
 
     const negativeVolume = {
@@ -138,5 +232,122 @@ describe('CoinGecko external response Zod validation (strict invariants)', () =>
     expect(
       CoinGeckoOhlcvResponseSchema.safeParse(negativeVolume).success,
     ).toBe(false);
+  });
+
+  it('rejects negative reserves, negative composition balances, and locked_liquidity_percentage outside 0..100', () => {
+    const negativeReserve = {
+      data: {
+        id: 'solana_pool1',
+        type: 'pool',
+        attributes: {
+          address: '7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR',
+          reserve_in_usd: '-100.50',
+        },
+      },
+    };
+    expect(
+      CoinGeckoPoolDetailResponseSchema.safeParse(negativeReserve).success,
+    ).toBe(false);
+
+    const negativeBalance = {
+      data: {
+        id: 'solana_pool1',
+        type: 'pool',
+        attributes: {
+          address: '7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR',
+          base_token_balance: '-500',
+        },
+      },
+    };
+    expect(
+      CoinGeckoPoolDetailResponseSchema.safeParse(negativeBalance).success,
+    ).toBe(false);
+
+    const invalidLockedPct = {
+      data: {
+        id: 'solana_pool1',
+        type: 'pool',
+        attributes: {
+          address: '7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR',
+          locked_liquidity_percentage: '105.5',
+        },
+      },
+    };
+    expect(
+      CoinGeckoPoolDetailResponseSchema.safeParse(invalidLockedPct).success,
+    ).toBe(false);
+  });
+
+  it('validates included token metadata (decimals in 0..18 and valid image_url)', () => {
+    const badDecimals = {
+      data: {
+        id: 'solana_pool1',
+        type: 'pool',
+        attributes: {
+          address: '7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR',
+        },
+      },
+      included: [
+        {
+          id: 'solana_tok1',
+          type: 'token',
+          attributes: {
+            address: 'So11111111111111111111111111111111111111112',
+            decimals: 25,
+          },
+        },
+      ],
+    };
+    expect(
+      CoinGeckoPoolDetailResponseSchema.safeParse(badDecimals).success,
+    ).toBe(false);
+
+    const badImageUrl = {
+      data: {
+        id: 'solana_pool1',
+        type: 'pool',
+        attributes: {
+          address: '7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR',
+        },
+      },
+      included: [
+        {
+          id: 'solana_tok1',
+          type: 'token',
+          attributes: {
+            address: 'So11111111111111111111111111111111111111112',
+            decimals: 9,
+            image_url: 'javascript:alert(1)',
+          },
+        },
+      ],
+    };
+    expect(
+      CoinGeckoPoolDetailResponseSchema.safeParse(badImageUrl).success,
+    ).toBe(false);
+
+    const validToken = {
+      data: {
+        id: 'solana_pool1',
+        type: 'pool',
+        attributes: {
+          address: '7EQ1pamveckX2MbzSB7LtucCcoHfDJyURbAeW4m6UHqR',
+        },
+      },
+      included: [
+        {
+          id: 'solana_tok1',
+          type: 'token',
+          attributes: {
+            address: 'So11111111111111111111111111111111111111112',
+            decimals: 9,
+            image_url: 'missing.png',
+          },
+        },
+      ],
+    };
+    expect(
+      CoinGeckoPoolDetailResponseSchema.safeParse(validToken).success,
+    ).toBe(true);
   });
 });

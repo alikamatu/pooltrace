@@ -99,7 +99,7 @@ describe('PostgreSQL Idempotent Ingestion & Duplicate Prevention Integration', (
         name: 'Test Token',
         symbol: 'TEST',
         decimals: 6,
-        imageUrl: null,
+        imageUrl: null as string | null,
         rawPayload: { address: TEST_BASE_TOKEN },
       },
       quoteToken: {
@@ -108,7 +108,7 @@ describe('PostgreSQL Idempotent Ingestion & Duplicate Prevention Integration', (
         name: 'Wrapped SOL',
         symbol: 'SOL',
         decimals: 9,
-        imageUrl: null,
+        imageUrl: null as string | null,
         rawPayload: { address: TEST_QUOTE_TOKEN },
       },
     });
@@ -121,16 +121,36 @@ describe('PostgreSQL Idempotent Ingestion & Duplicate Prevention Integration', (
     expect(batch.poolsUpserted).toBe(1);
     expect(batch.duplicatesSkipped).toBe(1);
 
-    // 2. Re-upsert at same t1 (idempotent) + new t2 (preserves t1, adds t2)
-    await upsertService.upsertPoolBundle(makeBundle(t1, '10000.50'));
+    // 2. Re-upsert at same t1 with altered metrics must NOT overwrite t1 snapshot;
+    //    new t2 appends a second immutable snapshot
+    await upsertService.upsertPoolBundle(makeBundle(t1, '99999.99'));
     const r2 = await upsertService.upsertPoolBundle(makeBundle(t2, null));
+
+    // 2b. Metadata-only update persists updated pool & token metadata without touching snapshots
+    const t3 = new Date('2026-12-04T20:00:00.000Z');
+    const updatedMeta = makeBundle(t3, '77777.77');
+    updatedMeta.pool.name = 'TEST Renamed / SOL';
+    updatedMeta.baseToken.name = 'Test Token v2';
+    updatedMeta.baseToken.imageUrl = 'https://cdn.example.com/test-v2.png';
+    await upsertService.upsertPoolMetadata({
+      pool: updatedMeta.pool,
+      baseToken: updatedMeta.baseToken,
+      quoteToken: updatedMeta.quoteToken,
+      observedAt: t3,
+    });
 
     const pools = await prisma.pool.findMany({
       where: { networkId: TEST_NETWORK },
+      include: { baseToken: true },
     });
     expect(pools).toHaveLength(1);
+    expect(pools[0]!.name).toBe('TEST Renamed / SOL');
+    expect(pools[0]!.baseToken?.name).toBe('Test Token v2');
+    expect(pools[0]!.baseToken?.imageUrl).toBe(
+      'https://cdn.example.com/test-v2.png',
+    );
     expect(pools[0]!.firstSeenAt.toISOString()).toBe(t1.toISOString());
-    expect(pools[0]!.lastSeenAt.toISOString()).toBe(t2.toISOString());
+    expect(pools[0]!.lastSeenAt.toISOString()).toBe(t3.toISOString());
 
     const snapshots = await prisma.poolSnapshot.findMany({
       where: { poolId: r2.poolId },

@@ -11,6 +11,9 @@ describe('idempotency & duplicate prevention primitives', () => {
     expect(normalizeDecimalForFingerprint('000100.000')).toBe('100');
     expect(normalizeDecimalForFingerprint('0.000000')).toBe('0');
     expect(normalizeDecimalForFingerprint('-0.00')).toBe('0');
+    expect(normalizeDecimalForFingerprint('1e-8')).toBe('0.00000001');
+    expect(normalizeDecimalForFingerprint('0.0000000100')).toBe('0.00000001');
+    expect(normalizeDecimalForFingerprint('2.5E+3')).toBe('2500');
     expect(normalizeDecimalForFingerprint(null)).toBe('');
 
     const fp1 = buildLiquidityEventFingerprint({

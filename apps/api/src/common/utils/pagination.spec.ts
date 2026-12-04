@@ -24,6 +24,17 @@ describe('pagination utilities', () => {
     expect(extractNextCursor({ next_cursor: '  cur_abc123  ' })).toBe(
       'cur_abc123',
     );
+    expect(
+      extractNextCursor(undefined, {
+        next: 'https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/abc/liquidity_events?per_page=50&cursor=cur_from_link',
+      }),
+    ).toBe('cur_from_link');
+    expect(
+      extractNextCursor(
+        { next_cursor: 'cur_meta_wins' },
+        { next: '?cursor=cur_from_link' },
+      ),
+    ).toBe('cur_meta_wins');
   });
 
   it('computes strictly earlier before_timestamp for OHLCV pagination', () => {
