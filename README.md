@@ -6,7 +6,7 @@ Solana liquidity intelligence and on-chain market analytics platform built for t
 
 PoolTrace discovers Solana decentralized-exchange (DEX) pools, tracks their current market state through immutable snapshots, records liquidity-addition and liquidity-removal events, stores historical OHLCV candles, and computes transparent, reproducible activity metrics across supported DEXs.
 
-> **Project status:** Monorepo workspaces (`apps/web`, `apps/api`, `packages/contracts`), Prisma schema (`prisma/`), Docker Compose database setup, and CoinGecko validation scripts (`scripts/`) are initialized and integrated. Live CoinGecko API validation, production ingestion runs, live deployment, and screenshots are tracked in the [Project Overview & Engineering Blueprint](./docs/PoolTrace_Project_Overview.md).
+> **Project status:** Monorepo workspaces (`apps/web`, `apps/api`, `packages/contracts`), Docker Compose PostgreSQL (`pooltrace-db`), Prisma schema & migrations (unconstrained `NUMERIC`), Axios CoinGecko client with request/response Zod validation, live API validation ([`docs/api-validation.md`](./docs/api-validation.md)), and 33 unit & HTTP integration tests are complete. Full scheduled ingestion pipelines, live deployment, and screenshots are in progress per [PoolTrace_Project_Overview.md](./docs/PoolTrace_Project_Overview.md).
 
 ---
 
@@ -42,7 +42,6 @@ PoolTrace is **not** a trading terminal, token-promotion site, price-prediction 
 | **DEX trader** | Inspect market activity and liquidity quickly | Current pool state, OHLCV history, and LP event context |
 | **Market analyst** | Compare DEX activity using consistent rules | Standardized filters, charts, and auditable methodology |
 | **Solana ecosystem participant** | Understand pool creation and market behavior | Discoverable Solana pool, token, and LP-event datasets |
-c9DnDBrXglSZWWRO
 
 ---
 
@@ -116,10 +115,15 @@ pooltrace/
 ├── packages/
 │   └── contracts/          # Shared TypeScript schemas and API contracts (@pooltrace/contracts)
 ├── prisma/                 # PostgreSQL schema, migrations, and seed script
+├── docker/
+│   └── postgres/init/      # PostgreSQL UTC timezone & pgcrypto init script
 ├── scripts/                # CoinGecko API validation and discovery scripts
-├── tests/                  # Fixtures and integration test workspace
+├── tests/
+│   ├── fixtures/           # Sanitized live CoinGecko JSON samples (all 6 endpoints)
+│   └── integration/        # Integration test workspace
 ├── docs/
-│   └── PoolTrace_Project_Overview.md
+│   ├── PoolTrace_Project_Overview.md
+│   └── api-validation.md
 ├── docker-compose.yml
 ├── .env.example
 ├── .gitignore
@@ -140,10 +144,10 @@ pooltrace/
 | Language | TypeScript (strict mode) | End-to-end type safety across web, API, and contracts |
 | Frontend | Next.js + React + Tailwind CSS | Research UI and application routes |
 | Client state & UI | TanStack Query, TanStack Table, Recharts | Data fetching, server-side tables, and charts |
-| Backend | NestJS + `@nestjs/schedule` | Internal `/api/v1` REST API and scheduled sync jobs |
-| Validation | Zod | Runtime validation of external CoinGecko payloads |
-| Database & ORM | PostgreSQL + Prisma (`Decimal` / `NUMERIC`) | Source-of-truth persistence for snapshots, events, and candles |
-| Testing | Vitest / Jest + Supertest | Unit and API integration tests |
+| Backend | NestJS + `@nestjs/schedule` + Axios | Internal `/api/v1` REST API, scheduled sync jobs, and authenticated CoinGecko HTTP client |
+| Validation & Safety | Zod + Global Timeout Interceptor & Exception Filter | Strict incoming/outgoing validation, request timeouts, and secret-redacted error envelopes |
+| Database & ORM | PostgreSQL 16 + Prisma (`@db.Decimal` / plain `NUMERIC`) | Arbitrary-precision persistence for snapshots, events, and OHLCV candles |
+| Testing | Vitest + `@nestjs/testing` | Unit, live-fixture mapper, and HTTP authentication integration tests |
 | Deployment | Docker + Docker Compose | Reproducible multi-service deployment (`web`, `api`, `worker`, `db`) |
 
 ---
@@ -154,7 +158,7 @@ pooltrace/
 
 - **Node.js** `>= 20.0.0`
 - **pnpm** `>= 9.0.0` (workspace configured with `pnpm@12.21.0`)
-- **PostgreSQL** (local instance or Docker, once database services are added)
+- **Docker Desktop / PostgreSQL 16** (managed via `docker-compose.yml`, defaulting to `127.0.0.1:5434`)
 - **CoinGecko Pro / Analyst API key** (stored server-side only)
 
 ### Quick start
@@ -184,10 +188,10 @@ pooltrace/
    pnpm test
    ```
 
-4. **Start local services (after configuring PostgreSQL & `.env`):**
+4. **Start PostgreSQL and local services:**
 
    ```bash
-   docker compose up -d db
+   pnpm db:up        # Starts postgres:16-alpine (pooltrace-db) on 127.0.0.1:5434
    pnpm db:migrate
    pnpm db:seed
    pnpm dev:api      # NestJS API on http://localhost:4000/api/v1 (Swagger: /api/docs)
@@ -198,9 +202,12 @@ pooltrace/
 5. **Run CoinGecko API validation scripts (requires a valid `COINGECKO_API_KEY` in `.env`):**
 
    ```bash
-   pnpm validate:coingecko
-   pnpm discover:dexes
-   pnpm sample:events <SOLANA_POOL_ADDRESS>
+   pnpm discover:dexes      # Verify /onchain/networks and resolve Solana DEX IDs
+   pnpm discover:pools      # Query Megafilter for 20+ Solana pools
+   pnpm inspect:pools       # Fetch representative pool details with composition
+   pnpm sample:events       # Validate add/remove LP events and cursor pagination
+   pnpm sample:ohlcv        # Validate daily & hourly OHLCV candles
+   pnpm validate:coingecko  # Quick end-to-end endpoint smoke check
    ```
 
 ### Environment variables
@@ -210,12 +217,16 @@ All placeholders are documented in [`.env.example`](./.env.example):
 | Variable | Description |
 | --- | --- |
 | `NODE_ENV` | Runtime environment (`development`, `test`, `production`) |
-| `DATABASE_URL` | PostgreSQL connection string |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` / `POSTGRES_PORT` | Docker Compose PostgreSQL settings (default port `5434` on `127.0.0.1`) |
+| `DATABASE_URL` | PostgreSQL connection string (default: `postgresql://postgres:postgres@localhost:5434/pooltrace`) |
 | `COINGECKO_API_BASE_URL` | CoinGecko Pro API base URL (`https://pro-api.coingecko.com/api/v3`) |
 | `COINGECKO_API_KEY` | Server-side CoinGecko API key (`x-cg-pro-api-key`); never expose to browser |
-| `COINGECKO_NETWORK_ID` | Target network ID (`solana`, verified at runtime) |
-| `COINGECKO_PUMPSWAP_DEX_ID` | PumpSwap DEX ID resolved from `/onchain/networks/solana/dexes` |
-| `COINGECKO_METEORA_DAMM_V2_DEX_ID` | Meteora DAMM v2 DEX ID resolved from `/onchain/networks/solana/dexes` |
+| `COINGECKO_NETWORK_ID` | Target network ID (`solana`, verified via `/onchain/networks`) |
+| `COINGECKO_PUMPSWAP_DEX_ID` | Resolved PumpSwap DEX ID (`pumpswap`) |
+| `COINGECKO_METEORA_DAMM_V2_DEX_ID` | Resolved Meteora DAMM v2 DEX ID (`meteora-damm-v2`) |
+| `COINGECKO_REQUEST_TIMEOUT_MS` | Outgoing Axios request timeout in ms (default: `15000`) |
+| `COINGECKO_MAX_RETRIES` | Max retries on `429`/`5xx`/timeout errors (default: `3`) |
+| `COINGECKO_MAX_CONCURRENCY` | Max concurrent CoinGecko requests (default: `4`) |
 | `POOL_DISCOVERY_INTERVAL_MINUTES` | Pool discovery job cadence (default: `15`) |
 | `SNAPSHOT_REFRESH_INTERVAL_MINUTES` | Snapshot refresh cadence (default: `120`) |
 | `LIQUIDITY_EVENT_REFRESH_INTERVAL_MINUTES` | Liquidity event sync cadence (default: `360`) |
@@ -225,6 +236,7 @@ All placeholders are documented in [`.env.example`](./.env.example):
 | `ACTIVE_MIN_TRANSACTIONS_24H` | Active classification threshold: minimum 24h transactions (default: `10`) |
 | `NEXT_PUBLIC_API_BASE_URL` | Public URL of the PoolTrace internal API (`http://localhost:4000/api/v1`) |
 | `API_PORT` | Port for the NestJS API server (default: `4000`) |
+| `API_REQUEST_TIMEOUT_MS` | Global NestJS HTTP request timeout in ms (default: `15000`) |
 
 ---
 
@@ -233,27 +245,31 @@ All placeholders are documented in [`.env.example`](./.env.example):
 The PostgreSQL schema lives in [`prisma/schema.prisma`](./prisma/schema.prisma) and models `dexes`, `tokens`, `pools`, `pool_snapshots`, `liquidity_events`, `pool_ohlcv_candles`, `sync_states`, and `sync_runs`.
 
 ```bash
-# Start local PostgreSQL via Docker Compose
-docker compose up -d db
+# Start local PostgreSQL 16 (UTC timezone + pgcrypto) via Docker Compose
+pnpm db:up
+
+# Check container status or inspect logs
+pnpm db:status
+pnpm db:logs
 
 # Validate schema and generate Prisma Client
 pnpm db:validate
 pnpm db:generate
 
-# Create/apply migrations
+# Apply migrations
 pnpm db:migrate
 
 # Initialize baseline sync_states checkpoints (no fabricated market data)
 pnpm db:seed
 ```
 
-All monetary and token amounts are stored using PostgreSQL `NUMERIC` / Prisma `Decimal` and all timestamps in UTC (`TIMESTAMPTZ`).
+All monetary, price, and token-amount columns use unconstrained PostgreSQL `NUMERIC` (`@db.Decimal` with no precision/scale cap, preserving 80+ fractional digits observed on long-tail Solana tokens) and all timestamps are stored in UTC (`TIMESTAMPTZ`).
 
 ---
 
 ## How CoinGecko API is used
 
-CoinGecko's Onchain API is the core data engine behind PoolTrace. All requests are sent from a centralized server-side client using `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` header, runtime Zod validation, bounded concurrency, exponential backoff with jitter on retryable failures, and raw JSON payload preservation.
+CoinGecko's Onchain API is the core data engine behind PoolTrace. All requests are sent from a centralized server-side Axios client (`apps/api/src/integrations/coingecko/`) using `https://pro-api.coingecko.com/api/v3` with the `x-cg-pro-api-key` header, outgoing and incoming Zod validation, configurable timeouts (`AbortSignal.timeout`), bounded concurrency, `Retry-After` + exponential backoff with jitter on retryable failures, and raw JSON payload preservation.
 
 | Purpose | Method & Endpoint |
 | --- | --- |
@@ -264,7 +280,7 @@ CoinGecko's Onchain API is the core data engine behind PoolTrace. All requests a
 | Liquidity add/remove events | `GET /onchain/networks/solana/pools/{pool_address}/liquidity_events` |
 | Pool OHLCV candles | `GET /onchain/networks/solana/pools/{pool_address}/ohlcv/{timeframe}` |
 
-Endpoint parameters, response envelopes, and cursor fields are validated against the active CoinGecko Analyst documentation and live responses before production ingestion.
+All 6 endpoints have been validated against live Solana responses; full schemas, nullable-field audits, cursor pagination checks, and caveats are recorded in [`docs/api-validation.md`](./docs/api-validation.md) with sanitized JSON fixtures under `tests/fixtures/`.
 
 ---
 
@@ -328,19 +344,31 @@ Market, pool, OHLCV, and on-chain liquidity event data is powered by the [CoinGe
 ```bash
 pnpm build               # Build @pooltrace/contracts, @pooltrace/api, and @pooltrace/web
 pnpm typecheck           # Run TypeScript typechecking across all workspaces and scripts
-pnpm test                # Run Vitest unit test suites across workspaces
+pnpm test                # Run all Vitest unit & integration test suites (33 tests)
+pnpm test:integration    # Run NestJS + HTTP CoinGecko authentication integration tests
+pnpm db:up               # Start local PostgreSQL container via Docker Compose
+pnpm db:down             # Stop local Docker Compose services
 pnpm db:validate         # Validate prisma/schema.prisma
 pnpm db:generate         # Generate Prisma Client from prisma/schema.prisma
-pnpm validate:coingecko  # Validate CoinGecko API connectivity and sample endpoints
-pnpm discover:dexes      # Discover Solana DEX IDs (PumpSwap, Meteora DAMM v2)
-pnpm sample:events       # Inspect cursor-paginated liquidity events for a pool
+pnpm db:migrate          # Apply Prisma migrations
+pnpm db:seed             # Seed baseline sync_states checkpoints
+pnpm discover:dexes      # Discover Solana DEX IDs (pumpswap, meteora-damm-v2)
+pnpm discover:pools      # Query Megafilter for 20+ real Solana pools
+pnpm inspect:pools       # Inspect representative pool details with composition
+pnpm sample:events       # Validate LP events & cursor pagination across both DEXs
+pnpm sample:ohlcv        # Validate daily & hourly OHLCV candles
 ```
 
-### Planned testing & deployment
+### Current & planned test coverage
 
-- **Unit tests:** active/inactive/unclassifiable classification, cohort boundaries, LP flow sums, null/zero denominator handling, deterministic event deduplication fingerprints, `Decimal` math, and pagination cursor handling.
-- **Integration tests:** mocked CoinGecko HTTP error/auth handling, idempotent upserts, snapshot history preservation, cursor resumption, and fixture-backed analytics API verification.
-- **Deployment topology:** Docker Compose running four services: `web` (Next.js), `api` (NestJS REST API), `worker` (NestJS scheduled ingestion process), and `db` (PostgreSQL).
+- **Implemented (`33/33` passing):**
+  - Activity classification, null handling, age cohorts, median calculation, and event fingerprinting (`activity-classifier.spec.ts`)
+  - Zod schema & mapper verification against all 5 live CoinGecko JSON fixtures (`coingecko.mappers.spec.ts`)
+  - Axios CoinGecko client auth, request validation, retries, timeouts, and error sanitization (`coingecko.client.spec.ts`)
+  - NestJS DI + local HTTP CoinGecko authentication integration tests (`coingecko.auth.integration.spec.ts`)
+  - Global exception filter, secret redaction, `TimeoutInterceptor`, and `ZodValidationPipe` (`http-exception.filter.spec.ts`)
+- **Upcoming:** database-backed idempotent upsert tests, snapshot history preservation, cursor resumption, and fixture-backed analytics API tests.
+- **Deployment topology:** Docker Compose running `db` (PostgreSQL 16, configured), plus `api`, `worker`, and `web` services for production deployment.
 
 ---
 

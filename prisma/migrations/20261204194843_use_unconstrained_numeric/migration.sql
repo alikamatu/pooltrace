@@ -1,0 +1,21 @@
+-- AlterTable
+ALTER TABLE "liquidity_events" ALTER COLUMN "base_token_amount" SET DATA TYPE DECIMAL,
+ALTER COLUMN "quote_token_amount" SET DATA TYPE DECIMAL,
+ALTER COLUMN "base_token_price_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "quote_token_price_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "volume_in_usd" SET DATA TYPE DECIMAL;
+
+-- AlterTable
+ALTER TABLE "pool_ohlcv_candles" ALTER COLUMN "open_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "high_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "low_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "close_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "volume_usd" SET DATA TYPE DECIMAL;
+
+-- AlterTable
+ALTER TABLE "pool_snapshots" ALTER COLUMN "reserve_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "fdv_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "market_cap_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "base_token_price_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "quote_token_price_usd" SET DATA TYPE DECIMAL,
+ALTER COLUMN "volume_24h_usd" SET DATA TYPE DECIMAL;

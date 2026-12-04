@@ -1,6 +1,13 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PoolEventsResponse } from '@pooltrace/contracts';
+import {
+  PoolEventsQuerySchema,
+  PoolPathParamsSchema,
+  type PoolEventsQuery,
+  type PoolPathParams,
+} from '../../common/pipes/request-schemas';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { LiquidityEventsService } from './liquidity-events.service';
 
 @ApiTags('liquidity-events')
@@ -13,18 +20,14 @@ export class LiquidityEventsController {
   @Get()
   @ApiOperation({ summary: 'Get persisted liquidity add/remove events for a pool' })
   async list(
-    @Param('network') network: string,
-    @Param('address') address: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Param(new ZodValidationPipe(PoolPathParamsSchema)) params: PoolPathParams,
+    @Query(new ZodValidationPipe(PoolEventsQuerySchema)) query: PoolEventsQuery,
   ): Promise<PoolEventsResponse> {
-    const parsedPage = page ? Number.parseInt(page, 10) : 1;
-    const parsedLimit = limit ? Number.parseInt(limit, 10) : 50;
     return this.liquidityEventsService.listPoolEvents(
-      network,
-      address,
-      Number.isFinite(parsedPage) ? parsedPage : 1,
-      Number.isFinite(parsedLimit) ? parsedLimit : 50,
+      params.network,
+      params.address,
+      query.page,
+      query.limit,
     );
   }
 }

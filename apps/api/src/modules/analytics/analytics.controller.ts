@@ -7,6 +7,10 @@ import {
   type DexComparisonResponse,
   type OverviewResponse,
 } from '@pooltrace/contracts';
+import {
+  NetworkQuerySchema,
+  type NetworkQuery,
+} from '../../common/pipes/request-schemas';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AnalyticsService } from './analytics.service';
 
@@ -18,9 +22,9 @@ export class AnalyticsController {
   @Get('overview')
   @ApiOperation({ summary: 'Market overview KPIs and coverage metadata' })
   async getOverview(
-    @Query('network') network?: string,
+    @Query(new ZodValidationPipe(NetworkQuerySchema)) query: NetworkQuery,
   ): Promise<OverviewResponse> {
-    return this.analyticsService.getOverview(network?.trim() || 'solana');
+    return this.analyticsService.getOverview(query.network);
   }
 
   @Get('analytics/cohorts')
@@ -34,8 +38,8 @@ export class AnalyticsController {
   @Get('analytics/dex-comparison')
   @ApiOperation({ summary: 'Comparable DEX metrics with explicit sample sizes' })
   async getDexComparison(
-    @Query('network') network?: string,
+    @Query(new ZodValidationPipe(NetworkQuerySchema)) query: NetworkQuery,
   ): Promise<DexComparisonResponse> {
-    return this.analyticsService.getDexComparison(network?.trim() || 'solana');
+    return this.analyticsService.getDexComparison(query.network);
   }
 }

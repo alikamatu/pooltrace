@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppEnvConfig } from '../../common/config/env.config';
+
+const UNRESOLVED_PLACEHOLDER = 'resolve_from_api';
 
 @Injectable()
 export class CoinGeckoConfig {
@@ -9,10 +11,14 @@ export class CoinGeckoConfig {
   readonly networkId: string;
   readonly pumpswapDexId: string;
   readonly meteoraDammV2DexId: string;
-  readonly requestTimeoutMs = 15_000;
-  readonly maxRetries = 3;
+  readonly requestTimeoutMs: number;
+  readonly maxRetries: number;
+  readonly maxConcurrency: number;
 
-  constructor(private readonly configService: ConfigService<AppEnvConfig, true>) {
+  constructor(
+    @Inject(ConfigService)
+    private readonly configService: ConfigService<AppEnvConfig, true>,
+  ) {
     this.baseUrl = this.configService
       .get('COINGECKO_API_BASE_URL', { infer: true })
       .replace(/\/+$/, '');
@@ -27,9 +33,28 @@ export class CoinGeckoConfig {
       'COINGECKO_METEORA_DAMM_V2_DEX_ID',
       { infer: true },
     );
+    this.requestTimeoutMs = this.configService.get(
+      'COINGECKO_REQUEST_TIMEOUT_MS',
+      { infer: true },
+    );
+    this.maxRetries = this.configService.get('COINGECKO_MAX_RETRIES', {
+      infer: true,
+    });
+    this.maxConcurrency = this.configService.get('COINGECKO_MAX_CONCURRENCY', {
+      infer: true,
+    });
   }
 
   hasApiKey(): boolean {
-    return this.apiKey.trim().length > 0 && this.apiKey !== 'replace_me';
+    const trimmed = this.apiKey.trim();
+    return trimmed.length > 0 && trimmed !== 'replace_me';
+  }
+
+  getEventSupportedDexIds(): string[] {
+    const configured = [this.pumpswapDexId, this.meteoraDammV2DexId]
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0 && id !== UNRESOLVED_PLACEHOLDER);
+
+    return configured.length > 0 ? configured : ['pumpswap', 'meteora-damm-v2'];
   }
 }

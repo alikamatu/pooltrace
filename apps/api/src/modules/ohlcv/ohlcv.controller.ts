@@ -1,9 +1,13 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { PoolOhlcvResponse } from '@pooltrace/contracts';
 import {
-  OhlcvTimeframeSchema,
-  type PoolOhlcvResponse,
-} from '@pooltrace/contracts';
+  PoolOhlcvQuerySchema,
+  PoolPathParamsSchema,
+  type PoolOhlcvQuery,
+  type PoolPathParams,
+} from '../../common/pipes/request-schemas';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { OhlcvService } from './ohlcv.service';
 
 @ApiTags('ohlcv')
@@ -14,19 +18,14 @@ export class OhlcvController {
   @Get()
   @ApiOperation({ summary: 'Get persisted OHLCV candles for a pool' })
   async getOhlcv(
-    @Param('network') network: string,
-    @Param('address') address: string,
-    @Query('timeframe') timeframe?: string,
-    @Query('limit') limit?: string,
+    @Param(new ZodValidationPipe(PoolPathParamsSchema)) params: PoolPathParams,
+    @Query(new ZodValidationPipe(PoolOhlcvQuerySchema)) query: PoolOhlcvQuery,
   ): Promise<PoolOhlcvResponse> {
-    const parsedTimeframe = OhlcvTimeframeSchema.safeParse(timeframe ?? 'day');
-    const safeTimeframe = parsedTimeframe.success ? parsedTimeframe.data : 'day';
-    const parsedLimit = limit ? Number.parseInt(limit, 10) : 365;
     return this.ohlcvService.getPoolOhlcv(
-      network,
-      address,
-      safeTimeframe,
-      Number.isFinite(parsedLimit) ? parsedLimit : 365,
+      params.network,
+      params.address,
+      query.timeframe,
+      query.limit,
     );
   }
 }

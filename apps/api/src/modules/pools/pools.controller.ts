@@ -6,6 +6,10 @@ import {
   type PoolListQuery,
   type PoolListResponse,
 } from '@pooltrace/contracts';
+import {
+  PoolPathParamsSchema,
+  type PoolPathParams,
+} from '../../common/pipes/request-schemas';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { PoolsService } from './pools.service';
 
@@ -25,9 +29,8 @@ export class PoolsController {
   @Get(':network/:address')
   @ApiOperation({ summary: 'Get pool details and latest observed market snapshot' })
   async getPoolDetail(
-    @Param('network') network: string,
-    @Param('address') address: string,
+    @Param(new ZodValidationPipe(PoolPathParamsSchema)) params: PoolPathParams,
   ): Promise<PoolDetailDto> {
-    return this.poolsService.getPoolDetail(network, address);
+    return this.poolsService.getPoolDetail(params.network, params.address);
   }
 }

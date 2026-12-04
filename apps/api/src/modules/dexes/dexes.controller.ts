@@ -1,6 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { DexListResponse } from '@pooltrace/contracts';
+import {
+  NetworkQuerySchema,
+  type NetworkQuery,
+} from '../../common/pipes/request-schemas';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { DexesService } from './dexes.service';
 
 @ApiTags('dexes')
@@ -10,7 +15,9 @@ export class DexesController {
 
   @Get()
   @ApiOperation({ summary: 'List supported DEXs and data capabilities' })
-  async list(@Query('network') network?: string): Promise<DexListResponse> {
-    return this.dexesService.listDexes(network?.trim() || 'solana');
+  async list(
+    @Query(new ZodValidationPipe(NetworkQuerySchema)) query: NetworkQuery,
+  ): Promise<DexListResponse> {
+    return this.dexesService.listDexes(query.network);
   }
 }

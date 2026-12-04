@@ -1,6 +1,13 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PoolSnapshotsResponse } from '@pooltrace/contracts';
+import {
+  PoolPathParamsSchema,
+  PoolSnapshotsQuerySchema,
+  type PoolPathParams,
+  type PoolSnapshotsQuery,
+} from '../../common/pipes/request-schemas';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { SnapshotsService } from './snapshots.service';
 
 @ApiTags('snapshots')
@@ -11,15 +18,14 @@ export class SnapshotsController {
   @Get()
   @ApiOperation({ summary: 'Get observed market snapshot history for a pool' })
   async list(
-    @Param('network') network: string,
-    @Param('address') address: string,
-    @Query('limit') limit?: string,
+    @Param(new ZodValidationPipe(PoolPathParamsSchema)) params: PoolPathParams,
+    @Query(new ZodValidationPipe(PoolSnapshotsQuerySchema))
+    query: PoolSnapshotsQuery,
   ): Promise<PoolSnapshotsResponse> {
-    const parsedLimit = limit ? Number.parseInt(limit, 10) : 100;
     return this.snapshotsService.listPoolSnapshots(
-      network,
-      address,
-      Number.isFinite(parsedLimit) ? parsedLimit : 100,
+      params.network,
+      params.address,
+      query.limit,
     );
   }
 }

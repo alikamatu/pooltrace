@@ -7,15 +7,31 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-pooltrace}
+      TZ: UTC
+      PGTZ: UTC
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
       - pooltrace_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - pooltrace_net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-pooltrace}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-pooltrace}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 5s
+
+networks:
+  pooltrace_net:
+    name: pooltrace_net
+    driver: bridge
 
 volumes:
   pooltrace_pgdata:
+    name: pooltrace_pgdata

@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import type { AppEnvConfig } from './common/config/env.config';
 import { ApiHttpExceptionFilter } from './common/filters/http-exception.filter';
 import { RequestLoggingInterceptor } from './common/interceptors/request-logging.interceptor';
+import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -15,13 +16,19 @@ async function bootstrap(): Promise<void> {
   const configService = app.get<ConfigService<AppEnvConfig, true>>(ConfigService);
   const port = configService.get('API_PORT', { infer: true });
   const corsOrigin = configService.get('CORS_ORIGIN', { infer: true });
+  const requestTimeoutMs = configService.get('API_REQUEST_TIMEOUT_MS', {
+    infer: true,
+  });
 
   app.setGlobalPrefix('api/v1');
   app.enableCors({
     origin: corsOrigin.split(',').map((origin) => origin.trim()),
   });
   app.useGlobalFilters(new ApiHttpExceptionFilter());
-  app.useGlobalInterceptors(new RequestLoggingInterceptor());
+  app.useGlobalInterceptors(
+    new RequestLoggingInterceptor(),
+    new TimeoutInterceptor(requestTimeoutMs),
+  );
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('PoolTrace API')

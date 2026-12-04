@@ -36,9 +36,15 @@ export class DexSyncJob {
     });
 
     try {
-      const response = await this.coinGeckoClient.getSolanaDexes(1);
-      const normalized = response.data.map((resource) =>
-        mapCoinGeckoDex(resource, this.coinGeckoConfig.networkId),
+      const { dexes, apiRequests } =
+        await this.coinGeckoClient.getAllSolanaDexes();
+      const supportedDexIds = this.coinGeckoConfig.getEventSupportedDexIds();
+      const normalized = dexes.map((resource) =>
+        mapCoinGeckoDex(
+          resource,
+          this.coinGeckoConfig.networkId,
+          supportedDexIds,
+        ),
       );
       const count = await this.dexesService.upsertDexes(normalized);
 
@@ -46,7 +52,7 @@ export class DexSyncJob {
       await this.prisma.$transaction([
         this.prisma.syncRun.update({
           where: { id: syncRun.id },
-          data: { status: 'succeeded', endedAt: finishedAt, apiRequests: 1 },
+          data: { status: 'succeeded', endedAt: finishedAt, apiRequests },
         }),
         this.prisma.syncState.update({
           where: { id: state.id },
