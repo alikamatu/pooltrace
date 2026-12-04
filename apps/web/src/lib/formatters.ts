@@ -1,28 +1,75 @@
+const EM_DASH = '—';
+
+/**
+ * Format an observed USD amount.
+ * Null, blank, and non-numeric values are unknown and render as an em dash.
+ * A real zero renders as $0.00. Non-zero amounts never collapse to $0.00.
+ */
 export function formatUsd(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') {
-    return '—';
+    return EM_DASH;
   }
   const num = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(num)) {
-    return '—';
+    return EM_DASH;
   }
+
+  const abs = Math.abs(num);
+  let maximumFractionDigits = 2;
+  let minimumFractionDigits = 2;
+  if (abs >= 1000) {
+    maximumFractionDigits = 0;
+    minimumFractionDigits = 0;
+  } else if (abs > 0 && abs < 0.01) {
+    const digits = Math.min(8, Math.ceil(-Math.log10(abs)) + 1);
+    maximumFractionDigits = digits;
+    minimumFractionDigits = Math.min(2, digits);
+  }
+
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    maximumFractionDigits: num >= 1000 ? 0 : 2,
+    maximumFractionDigits,
+    minimumFractionDigits,
   }).format(num);
+}
+
+export function formatUsdAxis(value: number): string {
+  if (!Number.isFinite(value)) {
+    return EM_DASH;
+  }
+  const abs = Math.abs(value);
+  if (abs !== 0 && abs < 0.01) {
+    return formatUsd(value);
+  }
+  if (abs >= 1000) {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    }).format(value);
+  }
+  return formatUsd(value);
+}
+
+export function formatCount(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return EM_DASH;
+  }
+  return new Intl.NumberFormat('en-US').format(value);
 }
 
 export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
-    return '—';
+    return EM_DASH;
   }
   return `${value.toFixed(1)}%`;
 }
 
 export function formatAgeDays(days: number | null | undefined): string {
   if (days === null || days === undefined || !Number.isFinite(days)) {
-    return 'Unknown';
+    return EM_DASH;
   }
   if (days < 1) {
     return `${Math.max(1, Math.round(days * 24))}h`;
@@ -31,7 +78,7 @@ export function formatAgeDays(days: number | null | undefined): string {
 }
 
 export function truncateAddress(address: string, chars = 4): string {
-  if (address.length <= chars * 2 + 3) {
+  if (address.length <= chars * 2 + 1) {
     return address;
   }
   return `${address.slice(0, chars)}…${address.slice(-chars)}`;
@@ -39,13 +86,54 @@ export function truncateAddress(address: string, chars = 4): string {
 
 export function formatUtcTimestamp(iso: string | null | undefined): string {
   if (!iso) {
-    return '—';
+    return EM_DASH;
   }
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
-    return '—';
+    return EM_DASH;
   }
   return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+export function formatRelativeTime(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) {
+    return EM_DASH;
+  }
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) {
+    return EM_DASH;
+  }
+  const delta = now - time;
+  const minutes = Math.round(delta / 60_000);
+  if (Math.abs(minutes) < 1) {
+    return 'just now';
+  }
+  if (Math.abs(minutes) < 60) {
+    return `${minutes}m ago`;
+  }
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 48) {
+    return `${hours}h ago`;
+  }
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+}
+
+const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+
+export function isStaleTimestamp(
+  iso: string | null | undefined,
+  now = Date.now(),
+  maxAgeMs = STALE_AFTER_MS,
+): boolean {
+  if (!iso) {
+    return false;
+  }
+  const time = new Date(iso).getTime();
+  if (Number.isNaN(time)) {
+    return false;
+  }
+  return now - time > maxAgeMs;
 }
 
 export function solanaTxExplorerUrl(txHash: string): string {
