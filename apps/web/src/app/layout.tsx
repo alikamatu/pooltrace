@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { AppShell } from '../components/layout/app-shell';
 import { QueryProvider } from '../components/layout/query-provider';
+import { ThemeProvider } from '../components/theme/theme-provider';
+import { themeInitScript } from '../components/theme/theme-script';
 import '../styles/globals.css';
 
 const geistSans = Geist({
@@ -18,7 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 const description =
-  'Which Solana pools survive after launch? Track liquidity and measure activity across Solana DEX pools.';
+  'Which Solana pools survive after launch? Track liquidity and measure activity across PumpSwap and Meteora DAMM v2 using the CoinGecko Onchain API.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'),
@@ -39,6 +40,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'PoolTrace',
     description: 'Which Solana pools survive after launch?',
+    siteName: 'PoolTrace',
     images: [
       {
         url: '/og-image.png',
@@ -58,19 +60,25 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#FFFFFF',
-  colorScheme: 'light',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
+    { media: '(prefers-color-scheme: dark)', color: '#0A0A0B' },
+  ],
+  colorScheme: 'light dark',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="bg-background font-sans text-ink antialiased">
-        <QueryProvider>
-          <AppShell>{children}</AppShell>
-        </QueryProvider>
+        <ThemeProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

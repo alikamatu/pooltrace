@@ -4,23 +4,24 @@ import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { ThemeToggle } from '../theme/theme-toggle';
 import { GlobalSearch } from './global-search';
 import { SidebarNav } from './sidebar-nav';
 
 function sectionLabel(pathname: string): { title: string; crumb?: string } {
-  if (pathname === '/') {
+  if (pathname === '/app') {
     return { title: 'Overview' };
   }
-  if (pathname.startsWith('/pools/')) {
+  if (pathname.startsWith('/app/pools/')) {
     return { title: 'Detail', crumb: 'Pools' };
   }
-  if (pathname.startsWith('/pools')) {
+  if (pathname.startsWith('/app/pools')) {
     return { title: 'Pools' };
   }
-  if (pathname.startsWith('/analytics')) {
+  if (pathname.startsWith('/app/analytics')) {
     return { title: 'Analytics' };
   }
-  if (pathname.startsWith('/methodology')) {
+  if (pathname.startsWith('/app/methodology')) {
     return { title: 'Methodology' };
   }
   return { title: 'PoolTrace' };
@@ -54,10 +55,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [open]);
 
   return (
-    <div className="flex min-h-screen bg-white text-ink">
+    <div className="flex min-h-screen bg-background text-ink">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-[13px]"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-[13px]"
       >
         Skip to content
       </a>
@@ -83,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close navigation"
-              className="absolute top-4 right-3 flex size-8 items-center justify-center rounded-md text-muted hover:bg-white hover:text-ink"
+              className="absolute top-4 right-3 flex size-8 items-center justify-center rounded-md text-muted hover:bg-background hover:text-ink"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -92,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border bg-white px-3 py-2 sm:h-12 sm:flex-nowrap sm:px-5 sm:py-0">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border bg-background px-3 py-2 sm:h-12 sm:flex-nowrap sm:px-5 sm:py-0">
           <button
             type="button"
             className="flex size-8 items-center justify-center rounded-md text-ink-secondary hover:bg-surface lg:hidden"
@@ -105,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 flex-1 sm:flex-none">
             {section.crumb ? (
               <p className="flex items-center gap-1.5 truncate text-[13px]">
-                <Link href="/pools" className="text-muted hover:text-ink">
+                <Link href="/app/pools" className="text-muted hover:text-ink">
                   {section.crumb}
                 </Link>
                 <span className="text-faint" aria-hidden="true">
@@ -126,6 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <GlobalSearch />
             </Suspense>
           </div>
+          <ThemeToggle className="order-2 sm:order-none" />
           <span className="order-2 shrink-0 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-muted sm:order-none">
             Solana
           </span>

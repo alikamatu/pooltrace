@@ -9,17 +9,18 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { BrandLockup } from '../marketing/brand-lockup';
 
 const NAV_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: '/', label: 'Overview', icon: LayoutDashboard },
-  { href: '/pools', label: 'Pools', icon: Layers },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/methodology', label: 'Methodology', icon: BookOpen },
+  { href: '/app', label: 'Overview', icon: LayoutDashboard },
+  { href: '/app/pools', label: 'Pools', icon: Layers },
+  { href: '/app/analytics', label: 'Analytics', icon: BarChart3 },
+  { href: '/app/methodology', label: 'Methodology', icon: BookOpen },
 ];
 
 function isActive(href: string, pathname: string): boolean {
-  if (href === '/') {
-    return pathname === '/';
+  if (href === '/app') {
+    return pathname === '/app';
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -30,20 +31,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full w-full flex-col bg-surface">
       <div className="flex h-16 items-center px-4">
-        <Link
-          href="/"
-          onClick={onNavigate}
-          className="rounded-md"
-          aria-label="PoolTrace home"
-        >
-          <img
-            src="/logo/lockup-horizontal.svg"
-            alt="PoolTrace"
-            width={136}
-            height={34}
-            className="h-[34px] w-[136px]"
-          />
-        </Link>
+        <BrandLockup href="/app" label="PoolTrace overview" onClick={onNavigate} />
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 px-2" aria-label="Primary">
         {NAV_ITEMS.map((item) => {
@@ -58,7 +46,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
               className={`flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium ${
                 active
                   ? 'bg-accent-soft text-accent'
-                  : 'text-ink-secondary hover:bg-white hover:text-ink'
+                  : 'text-ink-secondary hover:bg-background hover:text-ink'
               }`}
             >
               <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -67,7 +55,15 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
-      <p className="px-4 pb-4 text-[11px] leading-4 text-muted">
+      <div className="px-4 pb-4">
+        <Link
+          href="/"
+          onClick={onNavigate}
+          className="text-[11px] font-medium text-muted hover:text-ink"
+        >
+          Public site
+        </Link>
+        <p className="mt-2 text-[11px] leading-4 text-muted">
         Market data by{' '}
         <a
           href="https://www.coingecko.com/en/api"
@@ -78,7 +74,8 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           CoinGecko
         </a>
         . Research only — not investment advice.
-      </p>
+        </p>
+      </div>
     </div>
   );
 }

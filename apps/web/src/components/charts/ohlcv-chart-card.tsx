@@ -118,7 +118,7 @@ export function OhlcvChartCard({
                 stroke={chartColors.accent}
                 strokeWidth={1.5}
                 dot={false}
-                activeDot={{ r: 3, fill: chartColors.accent, stroke: '#fff', strokeWidth: 1 }}
+                activeDot={{ r: 3, fill: chartColors.accent, stroke: chartColors.background, strokeWidth: 1 }}
                 isAnimationActive={!reducedMotion}
               />
             </LineChart>

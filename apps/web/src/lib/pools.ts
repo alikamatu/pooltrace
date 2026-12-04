@@ -18,5 +18,5 @@ export function poolPairLabel(pool: {
 }
 
 export function poolHref(networkId: string, address: string): string {
-  return `/pools/${encodeURIComponent(networkId)}/${encodeURIComponent(address)}`;
+  return `/app/pools/${encodeURIComponent(networkId)}/${encodeURIComponent(address)}`;
 }

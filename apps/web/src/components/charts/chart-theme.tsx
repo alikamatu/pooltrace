@@ -4,11 +4,12 @@ import type { TooltipContentProps } from 'recharts';
 import { formatUsdAxis } from '../../lib/formatters';
 
 export const chartColors = {
-  ink: '#0A0A0B',
-  accent: '#6C47FF',
-  muted: '#6B6B76',
-  grid: '#E7E7EB',
-  inkSecondary: '#3F3F46',
+  ink: 'var(--ink)',
+  accent: 'var(--accent)',
+  muted: 'var(--muted)',
+  grid: 'var(--border)',
+  inkSecondary: 'var(--ink-secondary)',
+  background: 'var(--background)',
 } as const;
 
 export const axisTick = {
@@ -35,7 +36,7 @@ export function ChartTooltip({
   }
 
   return (
-    <div className="rounded-md border border-border bg-white px-2.5 py-1.5">
+    <div className="rounded-md border border-border bg-surface-raised px-2.5 py-1.5">
       {label !== undefined && label !== '' ? (
         <p className="text-[11px] text-muted">{label}</p>
       ) : null}

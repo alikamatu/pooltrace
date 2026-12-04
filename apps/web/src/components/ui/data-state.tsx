@@ -20,7 +20,7 @@ export function KpiSkeleton({ count = 5 }: { count?: number }) {
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="rounded-lg border border-border bg-white px-4 py-3"
+          className="rounded-lg border border-border bg-surface-raised px-4 py-3"
         >
           <Skeleton className="h-3 w-20" />
           <Skeleton className="mt-3 h-7 w-24" />
@@ -116,7 +116,7 @@ export function ErrorNotice({
         <button
           type="button"
           onClick={onRetry}
-          className="h-7 shrink-0 rounded-md bg-white px-2.5 text-[12px] font-medium text-ink hover:bg-background"
+          className="h-7 shrink-0 rounded-md border border-border bg-surface-raised px-2.5 text-[12px] font-medium text-ink hover:bg-background"
         >
           Retry
         </button>
@@ -156,7 +156,7 @@ export function Panel({
   bleed?: boolean;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-white">
+    <section className="rounded-lg border border-border bg-surface-raised">
       <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-[13px] font-medium text-ink">{title}</h2>

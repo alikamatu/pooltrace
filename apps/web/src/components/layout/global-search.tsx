@@ -23,7 +23,7 @@ export function GlobalSearch() {
   const commit = useCallback(
     (value: string) => {
       const trimmed = value.trim();
-      const onExplorer = pathname === '/pools';
+      const onExplorer = pathname === '/app/pools';
       const current = params.get('search') ?? '';
       if (onExplorer && current === trimmed) {
         setDraft(trimmed);
@@ -39,7 +39,7 @@ export function GlobalSearch() {
       lastCommitted.current = trimmed;
       setDraft(trimmed);
       const query = next.toString();
-      router.replace(query.length > 0 ? `/pools?${query}` : '/pools', {
+      router.replace(query.length > 0 ? `/app/pools?${query}` : '/app/pools', {
         scroll: false,
       });
     },
@@ -47,7 +47,7 @@ export function GlobalSearch() {
   );
 
   useEffect(() => {
-    if (pathname !== '/pools') {
+    if (pathname !== '/app/pools') {
       return;
     }
     const current = params.get('search') ?? '';
@@ -103,7 +103,7 @@ export function GlobalSearch() {
         className="h-8 w-full rounded-md border border-border bg-surface pr-8 pl-8 text-[13px] text-ink placeholder:text-faint"
       />
       {draft.length === 0 ? (
-        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-border bg-white px-1 font-mono text-[10px] text-muted sm:inline">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-border bg-background px-1 font-mono text-[10px] text-muted sm:inline">
           /
         </kbd>
       ) : null}

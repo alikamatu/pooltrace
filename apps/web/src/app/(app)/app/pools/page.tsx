@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { PoolExplorerView } from '../../components/pools/pool-explorer-view';
-import { TableSkeleton } from '../../components/ui/data-state';
+import { PoolExplorerView } from '../../../../components/pools/pool-explorer-view';
+import { TableSkeleton } from '../../../../components/ui/data-state';
 
 export const metadata: Metadata = {
   title: 'Pools',
+  description: 'Search, filter, and sort monitored Solana liquidity pools.',
 };
 
 export default function PoolsPage() {
