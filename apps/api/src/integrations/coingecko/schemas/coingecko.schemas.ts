@@ -1,20 +1,69 @@
 import { z } from 'zod';
 
+const DECIMAL_STRING_REGEX = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+
 const NullableDecimalStringSchema = z
   .union([z.string(), z.number()])
   .nullable()
   .optional()
+  .superRefine((val, ctx) => {
+    if (val === null || val === undefined) {
+      return;
+    }
+    if (typeof val === 'number') {
+      if (!Number.isFinite(val)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Numeric value must be finite',
+        });
+      }
+      return;
+    }
+    const trimmed = val.trim();
+    if (trimmed.length > 0 && !DECIMAL_STRING_REGEX.test(trimmed)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Invalid decimal string: "${trimmed}"`,
+      });
+    }
+  })
   .transform((val) => {
     if (val === null || val === undefined) return null;
     const str = typeof val === 'number' ? String(val) : val.trim();
     return str.length > 0 ? str : null;
   });
 
+const UtcTimestampSchema = z
+  .union([z.string(), z.number()])
+  .refine(
+    (val) => {
+      if (typeof val === 'number') {
+        return Number.isFinite(val) && val > 0;
+      }
+      const trimmed = val.trim();
+      return trimmed.length > 0 && !Number.isNaN(Date.parse(trimmed));
+    },
+    { message: 'Invalid UTC timestamp value' },
+  );
+
+const NullableUtcTimestampSchema = z
+  .string()
+  .nullable()
+  .optional()
+  .refine(
+    (val) => {
+      if (val === null || val === undefined) return true;
+      const trimmed = val.trim();
+      return trimmed.length === 0 || !Number.isNaN(Date.parse(trimmed));
+    },
+    { message: 'Invalid UTC timestamp string' },
+  );
+
 const RelationshipRefSchema = z.object({
   data: z
     .object({
-      id: z.string(),
-      type: z.string(),
+      id: z.string().min(1),
+      type: z.string().min(1),
     })
     .nullable()
     .optional(),
@@ -22,11 +71,11 @@ const RelationshipRefSchema = z.object({
 
 const TxWindowSchema = z
   .object({
-    buys: z.number().int().nullable().optional(),
-    sells: z.number().int().nullable().optional(),
-    buyers: z.number().int().nullable().optional(),
-    sellers: z.number().int().nullable().optional(),
-    unique_traders: z.number().int().nullable().optional(),
+    buys: z.number().int().nonnegative().nullable().optional(),
+    sells: z.number().int().nonnegative().nullable().optional(),
+    buyers: z.number().int().nonnegative().nullable().optional(),
+    sellers: z.number().int().nonnegative().nullable().optional(),
+    unique_traders: z.number().int().nonnegative().nullable().optional(),
   })
   .passthrough();
 
@@ -41,8 +90,8 @@ export const CoinGeckoLinksSchema = z
 
 export const CoinGeckoNetworkResourceSchema = z
   .object({
-    id: z.string(),
-    type: z.string(),
+    id: z.string().min(1),
+    type: z.string().min(1),
     attributes: z
       .object({
         name: z.string().optional(),
@@ -61,11 +110,11 @@ export const CoinGeckoNetworksResponseSchema = z
 
 export const CoinGeckoDexResourceSchema = z
   .object({
-    id: z.string(),
-    type: z.string(),
+    id: z.string().min(1),
+    type: z.string().min(1),
     attributes: z
       .object({
-        name: z.string(),
+        name: z.string().min(1),
       })
       .passthrough(),
   })
@@ -80,8 +129,8 @@ export const CoinGeckoDexesResponseSchema = z
 
 export const CoinGeckoIncludedResourceSchema = z
   .object({
-    id: z.string(),
-    type: z.string(),
+    id: z.string().min(1),
+    type: z.string().min(1),
     attributes: z.record(z.unknown()),
     relationships: z.record(z.unknown()).optional(),
   })
@@ -89,10 +138,10 @@ export const CoinGeckoIncludedResourceSchema = z
 
 export const CoinGeckoPoolAttributesSchema = z
   .object({
-    address: z.string(),
+    address: z.string().trim().min(1),
     name: z.string().nullable().optional(),
     pool_name: z.string().nullable().optional(),
-    pool_created_at: z.string().nullable().optional(),
+    pool_created_at: NullableUtcTimestampSchema,
     reserve_in_usd: NullableDecimalStringSchema,
     fdv_usd: NullableDecimalStringSchema,
     market_cap_usd: NullableDecimalStringSchema,
@@ -137,8 +186,8 @@ export const CoinGeckoPoolAttributesSchema = z
 
 export const CoinGeckoPoolResourceSchema = z
   .object({
-    id: z.string(),
-    type: z.string(),
+    id: z.string().min(1),
+    type: z.string().min(1),
     attributes: CoinGeckoPoolAttributesSchema,
     relationships: z
       .object({
@@ -171,11 +220,14 @@ export const CoinGeckoPoolDetailResponseSchema = z
 
 export const CoinGeckoLiquidityEventAttributesSchema = z
   .object({
-    block_number: z.number().int().nullable().optional(),
+    block_number: z.number().int().nonnegative().nullable().optional(),
     tx_hash: z.string().nullable().optional(),
     tx_from_address: z.string().nullable().optional(),
-    block_timestamp: z.union([z.string(), z.number()]),
-    kind: z.string(),
+    block_timestamp: UtcTimestampSchema,
+    kind: z
+      .string()
+      .transform((val) => val.trim().toLowerCase())
+      .pipe(z.enum(['add', 'remove'])),
     base_token_address: z.string().nullable().optional(),
     base_token_amount: NullableDecimalStringSchema,
     quote_token_address: z.string().nullable().optional(),
@@ -188,8 +240,8 @@ export const CoinGeckoLiquidityEventAttributesSchema = z
 
 export const CoinGeckoLiquidityEventResourceSchema = z
   .object({
-    id: z.string(),
-    type: z.string(),
+    id: z.string().min(1),
+    type: z.string().min(1),
     attributes: CoinGeckoLiquidityEventAttributesSchema,
   })
   .passthrough();
@@ -207,14 +259,18 @@ export const CoinGeckoLiquidityEventsResponseSchema = z
   })
   .passthrough();
 
-export const CoinGeckoOhlcvTupleSchema = z.tuple([
-  z.number(),
-  z.number(),
-  z.number(),
-  z.number(),
-  z.number(),
-  z.number(),
-]);
+export const CoinGeckoOhlcvTupleSchema = z
+  .tuple([
+    z.number().finite().positive(),
+    z.number().finite(),
+    z.number().finite(),
+    z.number().finite(),
+    z.number().finite(),
+    z.number().finite().nonnegative(),
+  ])
+  .refine(([, , high, low]) => high + 1e-12 >= low, {
+    message: 'OHLCV candle high must be >= low',
+  });
 
 export const CoinGeckoOhlcvResponseSchema = z
   .object({

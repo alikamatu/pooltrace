@@ -11,6 +11,7 @@ import { MethodologyModule } from './modules/methodology/methodology.module';
 import { OhlcvModule } from './modules/ohlcv/ohlcv.module';
 import { PoolsModule } from './modules/pools/pools.module';
 import { SnapshotsModule } from './modules/snapshots/snapshots.module';
+import { SyncModule } from './modules/sync/sync.module';
 import { TokensModule } from './modules/tokens/tokens.module';
 
 @Module({
@@ -21,6 +22,7 @@ import { TokensModule } from './modules/tokens/tokens.module';
       validate: validateEnv,
     }),
     DatabaseModule,
+    SyncModule,
     CoinGeckoModule,
     HealthModule,
     DexesModule,

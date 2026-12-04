@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { DexDto, DexListResponse } from '@pooltrace/contracts';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
@@ -6,7 +6,7 @@ import type { NormalizedDexRecord } from '../../integrations/coingecko/mappers/c
 
 @Injectable()
 export class DexesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async listDexes(networkId = 'solana'): Promise<DexListResponse> {
     const rows = await this.prisma.dex.findMany({
@@ -30,8 +30,14 @@ export class DexesService {
   }
 
   async upsertDexes(records: NormalizedDexRecord[]): Promise<number> {
-    const now = new Date();
+    // Deduplicate in-batch by (networkId, dexId) so overlapping pages never write twice
+    const uniqueRecords = new Map<string, NormalizedDexRecord>();
     for (const record of records) {
+      uniqueRecords.set(`${record.networkId}:${record.dexId}`, record);
+    }
+
+    const now = new Date();
+    for (const record of uniqueRecords.values()) {
       await this.prisma.dex.upsert({
         where: {
           networkId_dexId: {
@@ -55,6 +61,6 @@ export class DexesService {
         },
       });
     }
-    return records.length;
+    return uniqueRecords.size;
   }
 }

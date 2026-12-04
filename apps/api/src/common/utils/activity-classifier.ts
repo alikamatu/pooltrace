@@ -109,6 +109,32 @@ export interface LiquidityEventFingerprintInput {
 }
 
 /**
+ * Canonicalizes decimal strings for deterministic fingerprinting so equivalent
+ * representations such as "100.5000" and "100.5" or "0.00" and "0" hash identically.
+ */
+export function normalizeDecimalForFingerprint(
+  value: string | null | undefined,
+): string {
+  if (!value) {
+    return '';
+  }
+  const trimmed = value.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    return trimmed;
+  }
+  const negative = trimmed.startsWith('-');
+  const unsigned = negative ? trimmed.slice(1) : trimmed;
+  const [rawInt = '0', rawFrac] = unsigned.split('.');
+  const intPart = rawInt.replace(/^0+(?=\d)/, '') || '0';
+  const fracPart = rawFrac ? rawFrac.replace(/0+$/, '') : '';
+  const combined = fracPart.length > 0 ? `${intPart}.${fracPart}` : intPart;
+  if (combined === '0') {
+    return '0';
+  }
+  return negative ? `-${combined}` : combined;
+}
+
+/**
  * Deterministic deduplication key built from stable event attributes (Section 10).
  */
 export function buildLiquidityEventFingerprint(
@@ -119,8 +145,8 @@ export function buildLiquidityEventFingerprint(
     input.txHash?.trim() ?? '',
     input.kind.trim().toLowerCase(),
     input.blockTimestampIso.trim(),
-    input.baseTokenAmount?.trim() ?? '',
-    input.quoteTokenAmount?.trim() ?? '',
+    normalizeDecimalForFingerprint(input.baseTokenAmount),
+    normalizeDecimalForFingerprint(input.quoteTokenAmount),
   ].join('|');
 
   return createHash('sha256').update(canonical).digest('hex');

@@ -1,0 +1,48 @@
+{
+  "name": "PoolTrace",
+  "theme": "white",
+  "light": {
+    "background": "#FFFFFF",
+    "surface": "#F6F6F8",
+    "surface-raised": "#FFFFFF",
+    "border": "#E7E7EB",
+    "border-strong": "#D2D2D9",
+    "ink": "#0A0A0B",
+    "ink-secondary": "#3F3F46",
+    "muted": "#6B6B76",
+    "faint": "#A1A1AB",
+    "accent": "#6C47FF",
+    "accent-hover": "#5A36EB",
+    "accent-soft": "#F1EDFF",
+    "on-accent": "#FFFFFF",
+    "success": "#0A8559",
+    "success-soft": "#E6F6EF",
+    "danger": "#DC2F3C",
+    "danger-soft": "#FCEBEC"
+  },
+  "dark": {
+    "background": "#0A0A0B",
+    "surface": "#141416",
+    "surface-raised": "#1B1B1E",
+    "border": "#26262B",
+    "border-strong": "#3A3A41",
+    "ink": "#FFFFFF",
+    "ink-secondary": "#D4D4D8",
+    "muted": "#A1A1AB",
+    "faint": "#6B6B76",
+    "accent": "#9B84FF",
+    "accent-hover": "#B3A1FF",
+    "accent-soft": "#1E1838",
+    "on-accent": "#0A0A0B",
+    "success": "#34D399",
+    "success-soft": "#0F2A22",
+    "danger": "#F87178",
+    "danger-soft": "#2E1417"
+  },
+  "usage": {
+    "accent": "ONE accent. Use for the mark's orbit dot, primary buttons, links, focus ring and the single highlighted series in a chart.",
+    "success": "Active pools only (meets the activity thresholds).",
+    "danger": "Inactive / fading pools and net LP outflow only.",
+    "everything else": "ink, muted and border neutrals."
+  }
+}

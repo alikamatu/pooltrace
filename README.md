@@ -6,7 +6,7 @@ Solana liquidity intelligence and on-chain market analytics platform built for t
 
 PoolTrace discovers Solana decentralized-exchange (DEX) pools, tracks their current market state through immutable snapshots, records liquidity-addition and liquidity-removal events, stores historical OHLCV candles, and computes transparent, reproducible activity metrics across supported DEXs.
 
-> **Project status:** Monorepo workspaces (`apps/web`, `apps/api`, `packages/contracts`), Docker Compose PostgreSQL (`pooltrace-db`), Prisma schema & migrations (unconstrained `NUMERIC`), Axios CoinGecko client with request/response Zod validation, live API validation ([`docs/api-validation.md`](./docs/api-validation.md)), and 33 unit & HTTP integration tests are complete. Full scheduled ingestion pipelines, live deployment, and screenshots are in progress per [PoolTrace_Project_Overview.md](./docs/PoolTrace_Project_Overview.md).
+> **Project status:** Monorepo workspaces (`apps/web`, `apps/api`, `packages/contracts`), Docker Compose PostgreSQL 16 (`pooltrace-db`), Prisma migrations (unconstrained `NUMERIC`), authenticated Axios CoinGecko client with strict Zod request/response validation, live ingestion services (`DexDiscoveryService`, `PoolDiscoveryService`, `PoolUpsertService`, `SnapshotSyncService`, `LiquidityEventSyncService`, `OhlcvSyncService`, `SyncTrackingService`), structured operational logging (`GET /api/v1/health/sync`), live API validation ([`docs/api-validation.md`](./docs/api-validation.md)), and **68 unit & PostgreSQL/HTTP integration tests** are complete and verified against live Solana records. Expanded historical OHLCV/LP-event backfills, UI polish, live deployment, and screenshots are in progress per [PoolTrace_Project_Overview.md](./docs/PoolTrace_Project_Overview.md).
 
 ---
 
@@ -199,7 +199,17 @@ pooltrace/
    pnpm dev:web      # Next.js app on http://localhost:3000
    ```
 
-5. **Run CoinGecko API validation scripts (requires a valid `COINGECKO_API_KEY` in `.env`):**
+5. **Run live ingestion into PostgreSQL (requires PostgreSQL running & valid `COINGECKO_API_KEY` in `.env`):**
+
+   ```bash
+   pnpm sync:dexes       # Stage A: sync Solana DEX registry (resolves pumpswap & meteora-damm-v2)
+   pnpm sync:pools       # Stage B: paginated Megafilter discovery + idempotent token/pool/snapshot upserts
+   pnpm sync:snapshots   # Stage C: fetch current pool details + append immutable snapshots
+   pnpm sync:events      # Stage D: cursor-paginated LP event sync for supported DEXs
+   pnpm sync:status      # Inspect sync_states freshness, pending cursors, and recent sync_runs
+   ```
+
+6. **Run CoinGecko API validation scripts (read-only fixture capture):**
 
    ```bash
    pnpm discover:dexes      # Verify /onchain/networks and resolve Solana DEX IDs
@@ -344,30 +354,38 @@ Market, pool, OHLCV, and on-chain liquidity event data is powered by the [CoinGe
 ```bash
 pnpm build               # Build @pooltrace/contracts, @pooltrace/api, and @pooltrace/web
 pnpm typecheck           # Run TypeScript typechecking across all workspaces and scripts
-pnpm test                # Run all Vitest unit & integration test suites (33 tests)
-pnpm test:integration    # Run NestJS + HTTP CoinGecko authentication integration tests
+pnpm test                # Run all 16 Vitest unit & integration suites (68 tests)
+pnpm test:integration    # Run NestJS HTTP auth + live PostgreSQL persistence & idempotency tests
 pnpm db:up               # Start local PostgreSQL container via Docker Compose
 pnpm db:down             # Stop local Docker Compose services
 pnpm db:validate         # Validate prisma/schema.prisma
 pnpm db:generate         # Generate Prisma Client from prisma/schema.prisma
 pnpm db:migrate          # Apply Prisma migrations
 pnpm db:seed             # Seed baseline sync_states checkpoints
-pnpm discover:dexes      # Discover Solana DEX IDs (pumpswap, meteora-damm-v2)
-pnpm discover:pools      # Query Megafilter for 20+ real Solana pools
-pnpm inspect:pools       # Inspect representative pool details with composition
-pnpm sample:events       # Validate LP events & cursor pagination across both DEXs
-pnpm sample:ohlcv        # Validate daily & hourly OHLCV candles
+pnpm sync:dexes          # Sync Solana DEX registry into PostgreSQL
+pnpm sync:pools          # Run paginated Megafilter discovery into PostgreSQL
+pnpm sync:snapshots      # Refresh current pool snapshots into PostgreSQL
+pnpm sync:events         # Run cursor-paginated LP event sync into PostgreSQL
+pnpm sync:status         # Print synchronization status summary from PostgreSQL
+pnpm discover:dexes      # Capture /onchain/networks & Solana DEXs fixture
+pnpm discover:pools      # Capture 20-pool Megafilter fixture
+pnpm inspect:pools       # Capture representative pool details fixture
+pnpm sample:events       # Capture LP events & cursor pagination fixture
+pnpm sample:ohlcv        # Capture daily & hourly OHLCV fixture
 ```
 
 ### Current & planned test coverage
 
-- **Implemented (`33/33` passing):**
-  - Activity classification, null handling, age cohorts, median calculation, and event fingerprinting (`activity-classifier.spec.ts`)
-  - Zod schema & mapper verification against all 5 live CoinGecko JSON fixtures (`coingecko.mappers.spec.ts`)
+- **Implemented (`68/68` passing across 16 suites):**
+  - Activity classification, null handling, age cohorts, median calculation, canonical decimal fingerprinting, and single-flight resource locks (`activity-classifier.spec.ts`, `idempotency.spec.ts`)
+  - Pagination checkpoint parsing, cursor extraction, and OHLCV `before_timestamp` monotonicity (`pagination.spec.ts`)
+  - Strict Zod external response invariants & live-fixture mapper verification across all 5 JSON fixtures (`coingecko.schemas.spec.ts`, `coingecko.mappers.spec.ts`)
   - Axios CoinGecko client auth, request validation, retries, timeouts, and error sanitization (`coingecko.client.spec.ts`)
   - NestJS DI + local HTTP CoinGecko authentication integration tests (`coingecko.auth.integration.spec.ts`)
   - Global exception filter, secret redaction, `TimeoutInterceptor`, and `ZodValidationPipe` (`http-exception.filter.spec.ts`)
-- **Upcoming:** database-backed idempotent upsert tests, snapshot history preservation, cursor resumption, and fixture-backed analytics API tests.
+  - `DexDiscoveryService`, `PoolDiscoveryService`, `PoolUpsertService`, `SnapshotSyncService`, `LiquidityEventSyncService`, and `SyncTrackingService` unit suites
+  - **Live PostgreSQL integration tests** verifying pool/token/snapshot/event/OHLCV duplicate prevention, `first_seen_at` & snapshot history retention, null-reserve `unclassifiable` read-back, and partial-failure checkpoint resumption (`ingestion-idempotency.integration.spec.ts`, `pool-discovery.persistence.integration.spec.ts`)
+- **Upcoming:** fixture-backed analytics API endpoint integration tests and frontend route smoke tests.
 - **Deployment topology:** Docker Compose running `db` (PostgreSQL 16, configured), plus `api`, `worker`, and `web` services for production deployment.
 
 ---

@@ -12,6 +12,7 @@ import type {
   PoolListResponse,
   PoolOhlcvResponse,
   PoolSnapshotsResponse,
+  SyncStatusResponse,
 } from '@pooltrace/contracts';
 
 const API_BASE_URL = (
@@ -104,4 +105,6 @@ export const poolTraceApi = {
     apiGet<DexComparisonResponse>('/analytics/dex-comparison', { network }),
 
   getMethodology: () => apiGet<MethodologyResponse>('/methodology'),
+
+  getSyncStatus: () => apiGet<SyncStatusResponse>('/health/sync'),
 };

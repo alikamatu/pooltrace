@@ -1,12 +1,17 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CoinGeckoConfig } from '../integrations/coingecko/coingecko.config';
+import { PoolDiscoveryService } from '../modules/pools/pool-discovery.service';
 
 @Injectable()
 export class PoolDiscoveryJob {
   private readonly logger = new Logger(PoolDiscoveryJob.name);
 
-  constructor(private readonly coinGeckoConfig: CoinGeckoConfig) {}
+  constructor(
+    @Inject(CoinGeckoConfig) private readonly coinGeckoConfig: CoinGeckoConfig,
+    @Inject(PoolDiscoveryService)
+    private readonly poolDiscoveryService: PoolDiscoveryService,
+  ) {}
 
   @Cron('*/15 * * * *')
   async run(): Promise<void> {
@@ -17,8 +22,10 @@ export class PoolDiscoveryJob {
       return;
     }
 
-    this.logger.log(
-      'Pool discovery job triggered (validate live Megafilter params via scripts/validate-coingecko.ts before enabling full ingestion).',
-    );
+    try {
+      await this.poolDiscoveryService.discoverPools({ maxPages: 3 });
+    } catch {
+      // Failure is already persisted to sync_runs/sync_states and logged by PoolDiscoveryService.
+    }
   }
 }

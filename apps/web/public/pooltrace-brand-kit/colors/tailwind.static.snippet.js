@@ -1,0 +1,20 @@
+// Static (no CSS variables) version for Tailwind v3 — light theme only
+module.exports = { theme: { extend: { colors: {
+  "background": "#FFFFFF",
+  "surface": "#F6F6F8",
+  "surface-raised": "#FFFFFF",
+  "border": "#E7E7EB",
+  "border-strong": "#D2D2D9",
+  "ink": "#0A0A0B",
+  "ink-secondary": "#3F3F46",
+  "muted": "#6B6B76",
+  "faint": "#A1A1AB",
+  "accent": "#6C47FF",
+  "accent-hover": "#5A36EB",
+  "accent-soft": "#F1EDFF",
+  "on-accent": "#FFFFFF",
+  "success": "#0A8559",
+  "success-soft": "#E6F6EF",
+  "danger": "#DC2F3C",
+  "danger-soft": "#FCEBEC",
+} } } };

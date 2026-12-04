@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma, Token } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 
@@ -14,7 +14,7 @@ export interface UpsertTokenInput {
 
 @Injectable()
 export class TokensService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   async upsertToken(input: UpsertTokenInput): Promise<Token> {
     return this.prisma.token.upsert({
