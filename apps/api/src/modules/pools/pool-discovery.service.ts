@@ -1,6 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/database/prisma.service';
 import { sanitizeErrorMessage } from '../../common/filters/http-exception.filter';
+import {
+  completedKind,
+  type IngestionResultKind,
+  recordSkippedRun,
+} from '../../common/utils/ingestion-outcome';
 import { parsePageCheckpoint } from '../../common/utils/pagination';
 import { ingestionResourceLock } from '../../common/utils/resource-lock';
 import {
@@ -26,6 +31,7 @@ export interface PoolDiscoveryResult {
   networkId: string;
   dexIds: string[];
   status: 'succeeded' | 'partial' | 'skipped';
+  resultKind: IngestionResultKind;
   startPage: number;
   pagesFetched: number;
   nextPageCheckpoint: number | null;
@@ -205,11 +211,14 @@ export class PoolDiscoveryService {
           }
 
           const finishedAt = new Date();
+          const resultKind = completedKind(poolsUpserted + duplicatesSkipped);
           await this.prisma.$transaction([
             this.prisma.syncRun.update({
               where: { id: syncRun.id },
               data: {
                 status: 'succeeded',
+                resultKind,
+                recordsWritten: poolsUpserted,
                 endedAt: finishedAt,
                 apiRequests,
               },
@@ -233,6 +242,7 @@ export class PoolDiscoveryService {
             networkId,
             dexIds,
             status: 'succeeded',
+            resultKind,
             startPage,
             pagesFetched,
             nextPageCheckpoint: null,
@@ -261,6 +271,8 @@ export class PoolDiscoveryService {
               where: { id: syncRun.id },
               data: {
                 status: runStatus,
+                resultKind: runStatus,
+                recordsWritten: poolsUpserted,
                 endedAt: new Date(),
                 apiRequests,
                 errorCode,
@@ -285,6 +297,7 @@ export class PoolDiscoveryService {
               networkId,
               dexIds,
               status: 'partial',
+              resultKind: 'partial',
               startPage,
               pagesFetched,
               nextPageCheckpoint,
@@ -308,10 +321,17 @@ export class PoolDiscoveryService {
       this.logger.warn(
         `Skipping overlapping pool discovery run for ${resourceKey}.`,
       );
+      await recordSkippedRun(
+        this.prisma,
+        resourceKey,
+        'SKIPPED_IN_PROGRESS',
+        'Sync already in progress for this resource',
+      );
       return {
         networkId,
         dexIds,
         status: 'skipped',
+        resultKind: 'skipped',
         startPage: 1,
         pagesFetched: 0,
         nextPageCheckpoint: null,

@@ -134,6 +134,7 @@ enum SyncRunStatus {
   succeeded
   partial
   failed
+  skipped
 }
 
 model SyncState {
@@ -160,6 +161,10 @@ model SyncRun {
   apiRequests  Int           @default(0) @map("api_requests")
   errorCode    String?       @map("error_code")
   errorMessage String?       @map("error_message")
+  /// populated | empty | partial | failed | skipped (see IngestionResultKind)
+  resultKind     String?     @map("result_kind")
+  /// Rows newly written by this run (inserted or upserted, stage-specific)
+  recordsWritten Int?        @map("records_written")
 
   syncState SyncState @relation(fields: [syncStateId], references: [id], onDelete: Cascade)
 

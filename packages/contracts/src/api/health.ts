@@ -14,9 +14,21 @@ export const SyncRunStatusSchema = z.enum([
   'succeeded',
   'partial',
   'failed',
+  'skipped',
 ]);
 
 export type SyncRunStatus = z.infer<typeof SyncRunStatusSchema>;
+
+/** Outcome of one ingestion run; null on runs recorded before outcomes were tracked. */
+export const IngestionResultKindSchema = z.enum([
+  'populated',
+  'empty',
+  'partial',
+  'failed',
+  'skipped',
+]);
+
+export type IngestionResultKind = z.infer<typeof IngestionResultKindSchema>;
 
 export const SyncRunDtoSchema = z.object({
   id: z.string().uuid(),
@@ -25,6 +37,8 @@ export const SyncRunDtoSchema = z.object({
   endedAt: z.string().datetime().nullable(),
   durationMs: z.number().int().nonnegative().nullable(),
   apiRequests: z.number().int().nonnegative(),
+  resultKind: IngestionResultKindSchema.nullable(),
+  recordsWritten: z.number().int().nonnegative().nullable(),
   errorCode: z.string().nullable(),
   errorMessage: z.string().nullable(),
 });
@@ -33,7 +47,9 @@ export type SyncRunDto = z.infer<typeof SyncRunDtoSchema>;
 
 export const SyncResourceStatusDtoSchema = z.object({
   resourceKey: z.string(),
+  /** Status of the latest run that was not skipped (skips do not mask health). */
   lastStatus: SyncRunStatusSchema.nullable(),
+  lastResultKind: IngestionResultKindSchema.nullable(),
   isEmptyResult: z.boolean(),
   hasPendingCursor: z.boolean(),
   lastSuccessfulAt: z.string().datetime().nullable(),
@@ -52,6 +68,10 @@ export const SyncStatusResponseSchema = z.object({
   emptyResultResources: z.number().int().nonnegative(),
   failedResources: z.number().int().nonnegative(),
   partialResources: z.number().int().nonnegative(),
+  /** Resources whose every run so far was skipped. */
+  skippedResources: z.number().int().nonnegative(),
+  /** Resources registered in sync_states that have never run. */
+  neverRunResources: z.number().int().nonnegative(),
   failingOrPartialResources: z.number().int().nonnegative(),
   totalApiRequestsLast24h: z.number().int().nonnegative(),
   lastSuccessfulSyncAt: z.string().datetime().nullable(),

@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
+  IngestionResultKind,
   SyncResourceStatusDto,
   SyncRunDto,
   SyncStatusResponse,
@@ -74,6 +75,9 @@ export class SyncTrackingService {
     outcome: {
       status: 'succeeded' | 'partial' | 'failed';
       apiRequests: number;
+      /** Defaults to status (partial/failed) or 'populated' for succeeded. */
+      resultKind?: IngestionResultKind;
+      recordsWritten?: number | null;
       nextCursor?: string | null;
       errorCode?: string | null;
       errorMessage?: string | null;
@@ -91,6 +95,10 @@ export class SyncTrackingService {
         where: { id: handle.syncRunId },
         data: {
           status: outcome.status,
+          resultKind:
+            outcome.resultKind ??
+            (outcome.status === 'succeeded' ? 'populated' : outcome.status),
+          recordsWritten: outcome.recordsWritten ?? null,
           endedAt,
           apiRequests: outcome.apiRequests,
           errorCode: outcome.errorCode ?? null,
@@ -141,8 +149,13 @@ export class SyncTrackingService {
     const now = new Date();
     const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-    const [states, apiRequestsAgg, populatedEventResources, populatedOhlcvResources] =
-      await Promise.all([
+    const [
+      states,
+      apiRequestsAgg,
+      populatedEventResources,
+      populatedOhlcvResources,
+      decisiveRuns,
+    ] = await Promise.all([
         this.prisma.syncState.findMany({
           orderBy: [{ lastAttemptedAt: 'desc' }, { resourceKey: 'asc' }],
           include: {
@@ -158,12 +171,24 @@ export class SyncTrackingService {
         }),
         this.findPopulatedEventResourceKeys(),
         this.findPopulatedOhlcvResourceKeys(),
+        // Latest non-skipped run per resource: a skip (e.g. overlap lock)
+        // must not hide that the last real run failed.
+        this.prisma.syncRun.findMany({
+          where: { status: { not: 'skipped' } },
+          orderBy: [{ syncStateId: 'asc' }, { startedAt: 'desc' }],
+          distinct: ['syncStateId'],
+        }),
       ]);
+    const decisiveByState = new Map(
+      decisiveRuns.map((run) => [run.syncStateId, run]),
+    );
 
     let healthyResources = 0;
     let emptyResultResources = 0;
     let failedResources = 0;
     let partialResources = 0;
+    let skippedResources = 0;
+    let neverRunResources = 0;
     let latestSuccessMs: number | null = null;
 
     const resources: SyncResourceStatusDto[] = states.map((state) => {
@@ -176,19 +201,28 @@ export class SyncTrackingService {
           ? Math.max(0, run.endedAt.getTime() - run.startedAt.getTime())
           : null,
         apiRequests: run.apiRequests,
+        resultKind: (run.resultKind as IngestionResultKind | null) ?? null,
+        recordsWritten: run.recordsWritten,
         errorCode: run.errorCode,
         errorMessage: run.errorMessage
           ? sanitizeErrorMessage(run.errorMessage)
           : null,
       }));
 
-      const lastStatus = recentRuns[0]?.status ?? null;
+      const decisive = decisiveByState.get(state.id);
+      const lastStatus =
+        decisive?.status ?? (state.runs.length > 0 ? 'skipped' : null);
+      const lastResultKind =
+        (decisive?.resultKind as IngestionResultKind | null | undefined) ??
+        (state.runs.length > 0 && !decisive ? 'skipped' : null);
       const isEmptyResult =
+        lastResultKind === 'empty' ||
+        (lastResultKind === null &&
         lastStatus === 'succeeded' &&
         ((state.resourceKey.startsWith('pool-events:') &&
           !populatedEventResources.has(state.resourceKey)) ||
           (state.resourceKey.startsWith('pool-ohlcv:') &&
-            !populatedOhlcvResources.has(state.resourceKey)));
+            !populatedOhlcvResources.has(state.resourceKey))));
 
       if (lastStatus === 'succeeded') {
         healthyResources += 1;
@@ -199,6 +233,10 @@ export class SyncTrackingService {
         failedResources += 1;
       } else if (lastStatus === 'partial') {
         partialResources += 1;
+      } else if (lastStatus === 'skipped') {
+        skippedResources += 1;
+      } else if (lastStatus === null) {
+        neverRunResources += 1;
       }
 
       if (state.lastSuccessfulAt) {
@@ -220,6 +258,7 @@ export class SyncTrackingService {
       return {
         resourceKey: state.resourceKey,
         lastStatus,
+        lastResultKind,
         isEmptyResult,
         hasPendingCursor: Boolean(state.nextCursor),
         lastSuccessfulAt: state.lastSuccessfulAt?.toISOString() ?? null,
@@ -239,6 +278,8 @@ export class SyncTrackingService {
       emptyResultResources,
       failedResources,
       partialResources,
+      skippedResources,
+      neverRunResources,
       failingOrPartialResources: failedResources + partialResources,
       totalApiRequestsLast24h: apiRequestsAgg._sum.apiRequests ?? 0,
       lastSuccessfulSyncAt:

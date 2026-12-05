@@ -4,13 +4,20 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { sanitizeErrorMessage } from '../../common/filters/http-exception.filter';
 import { extractNextOhlcvBeforeTimestamp } from '../../common/utils/pagination';
+import {
+  recordSkippedRun,
+  type SkipReasonCode,
+} from '../../common/utils/ingestion-outcome';
 import { ingestionResourceLock } from '../../common/utils/resource-lock';
 import {
   CoinGeckoApiError,
   CoinGeckoClient,
 } from '../../integrations/coingecko/coingecko.client';
 import { CoinGeckoConfig } from '../../integrations/coingecko/coingecko.config';
-import { mapCoinGeckoOhlcvCandles } from '../../integrations/coingecko/mappers/coingecko.mappers';
+import {
+  mapCoinGeckoOhlcvCandles,
+  type NormalizedOhlcvCandle,
+} from '../../integrations/coingecko/mappers/coingecko.mappers';
 
 export interface OhlcvSyncOptions {
   timeframe?: OhlcvTimeframe;
@@ -28,10 +35,13 @@ export type OhlcvResultKind =
   | 'failed'
   | 'skipped';
 
+export type OhlcvSyncMode = 'full' | 'incremental' | 'resume';
+
 export interface OhlcvSyncResult {
   networkId: string;
   poolAddress: string;
   timeframe: OhlcvTimeframe;
+  mode?: OhlcvSyncMode;
   status: 'succeeded' | 'partial' | 'failed' | 'skipped';
   resultKind: OhlcvResultKind;
   reason?: string;
@@ -43,6 +53,19 @@ export interface OhlcvSyncResult {
   earliestCandleAt: string | null;
   latestCandleAt: string | null;
   errorMessage?: string;
+}
+
+/**
+ * Storage key for the candle `timeframe` column. Aggregated candles (e.g. 4h)
+ * share timestamps with base candles, so they get their own key to keep the
+ * `(poolId, timeframe, candleTime)` unique constraint from merging them.
+ * `aggregate = 1` keeps the plain timeframe that the read API queries.
+ */
+export function toStoredOhlcvTimeframe(
+  timeframe: OhlcvTimeframe,
+  aggregate: number,
+): string {
+  return aggregate === 1 ? timeframe : `${timeframe}:${aggregate}`;
 }
 
 function parseSavedBeforeTimestamp(cursor: string | null | undefined): number | undefined {
@@ -79,10 +102,23 @@ export class OhlcvSyncService {
   }
 
   /**
-   * Stage E ingestion: fetches OHLCV candles from CoinGecko, paginates backward
-   * via `before_timestamp` whenever a full page of `limitPerPage` (up to 1000)
-   * candles is returned, persists candles idempotently on
-   * `(poolId, timeframe, candleTime)`, and checkpoints progress in `sync_states`.
+   * Stage E ingestion: fetches OHLCV candles from CoinGecko and persists them
+   * idempotently on `(poolId, timeframe, candleTime)`.
+   *
+   * CoinGecko returns at most `limit` (<= 1000) candles per request, newest
+   * first, and older history is reached by paging backward with
+   * `before_timestamp`. Each run picks a mode from `sync_states`:
+   *
+   * - `full`: no history stored yet. Walk backward from now until a short or
+   *   empty page marks the start of the pool's history.
+   * - `incremental`: history was fully backfilled before. Walk backward from now
+   *   only until a page overlaps the latest stored candle.
+   * - `resume`: a previous run stopped at `maxPages` and saved a
+   *   `before_timestamp` checkpoint. Catch up the head first, then continue the
+   *   backfill from the checkpoint with the remaining page budget.
+   *
+   * Every page is written in one transaction together with its checkpoint, so a
+   * crash never advances the cursor past candles that were not stored.
    */
   async syncPoolOhlcv(
     networkId: string,
@@ -102,6 +138,30 @@ export class OhlcvSyncService {
     const limitPerPage = Math.min(Math.max(1, options.limitPerPage ?? 1000), 1000);
     const maxPages = Math.min(Math.max(1, options.maxPages ?? 5), 20);
     const includeEmptyIntervals = options.includeEmptyIntervals ?? false;
+    const storedTimeframe = toStoredOhlcvTimeframe(timeframe, aggregate);
+
+    const resourceKey = `pool-ohlcv:${networkId}:${poolAddress}:${storedTimeframe}`;
+    const skipped = async (
+      code: SkipReasonCode,
+      reason: string,
+    ): Promise<OhlcvSyncResult> => {
+      await recordSkippedRun(this.prisma, resourceKey, code, reason);
+      return {
+      networkId,
+      poolAddress,
+      timeframe,
+      status: 'skipped',
+      resultKind: 'skipped',
+      reason,
+      pagesFetched: 0,
+      apiRequests: 0,
+      candlesFetched: 0,
+      candlesUpserted: 0,
+      nextBeforeTimestamp: null,
+      earliestCandleAt: null,
+      latestCandleAt: null,
+      };
+    };
 
     const pool = await this.prisma.pool.findUnique({
       where: {
@@ -114,24 +174,8 @@ export class OhlcvSyncService {
     });
 
     if (!pool) {
-      return {
-        networkId,
-        poolAddress,
-        timeframe,
-        status: 'skipped',
-        resultKind: 'skipped',
-        reason: 'Pool not found in database',
-        pagesFetched: 0,
-        apiRequests: 0,
-        candlesFetched: 0,
-        candlesUpserted: 0,
-        nextBeforeTimestamp: null,
-        earliestCandleAt: null,
-        latestCandleAt: null,
-      };
+      return skipped('SKIPPED_POOL_NOT_FOUND', 'Pool not found in database');
     }
-
-    const resourceKey = `pool-ohlcv:${networkId}:${poolAddress}:${timeframe}`;
 
     const lockedRun = await ingestionResourceLock.runExclusive(
       resourceKey,
@@ -146,139 +190,194 @@ export class OhlcvSyncService {
           data: { syncStateId: state.id, status: 'running', startedAt },
         });
 
-        let pagesFetched = 0;
-        let apiRequests = 0;
-        let candlesFetched = 0;
-        let candlesUpserted = 0;
-        let beforeTimestamp: number | undefined =
+        const savedCursor =
           options.resumeFromCheckpoint === false
             ? undefined
             : parseSavedBeforeTimestamp(state.nextCursor);
-        let reachedEnd = false;
-        let earliestCandleAt: Date | null = null;
-        let latestCandleAt: Date | null = null;
+        const latestStored = await this.prisma.poolOhlcvCandle.findFirst({
+          where: { poolId: pool.id, timeframe: storedTimeframe },
+          orderBy: { candleTime: 'desc' },
+          select: { candleTime: true },
+        });
+        // `resumeFromCheckpoint: false` (CLI `--no-resume`) forces a full
+        // re-walk from now, ignoring both the checkpoint and stored history.
+        const mode: OhlcvSyncMode =
+          options.resumeFromCheckpoint === false
+            ? 'full'
+            : savedCursor !== undefined
+              ? 'resume'
+              : latestStored && state.lastSuccessfulAt
+                ? 'incremental'
+                : 'full';
 
-        try {
-          for (let page = 1; page <= maxPages; page += 1) {
+        const counters = {
+          pagesFetched: 0,
+          apiRequests: 0,
+          candlesFetched: 0,
+          candlesUpserted: 0,
+          earliestCandleAt: null as Date | null,
+          latestCandleAt: null as Date | null,
+        };
+
+        /**
+         * Pages backward from `startBefore` (undefined = now). Stops at a short
+         * or empty page (`reachedEnd`), at a page overlapping `stopAtOrBefore`
+         * (`reachedOverlap`), or when `pageBudget` runs out. Returns the
+         * `before_timestamp` that the next page would have used.
+         */
+        const walkBackward = async (walk: {
+          startBefore: number | undefined;
+          pageBudget: number;
+          stopAtOrBefore?: Date;
+          checkpoint: boolean;
+        }) => {
+          let before = walk.startBefore;
+          let pagesUsed = 0;
+          while (pagesUsed < walk.pageBudget) {
             const response = await this.coinGeckoClient.getPoolOhlcv(
               poolAddress,
               {
                 timeframe,
                 aggregate,
                 limit: limitPerPage,
-                beforeTimestamp,
+                beforeTimestamp: before,
                 currency: 'usd',
                 includeEmptyIntervals,
               },
               networkId,
             );
-            apiRequests += 1;
+            counters.apiRequests += 1;
+            counters.pagesFetched += 1;
+            pagesUsed += 1;
 
+            const rawCount = response.data.attributes.ohlcv_list.length;
             const candles = mapCoinGeckoOhlcvCandles(
               timeframe,
               response.data.attributes.ohlcv_list,
             );
-            candlesFetched += candles.length;
-            pagesFetched += 1;
+            counters.candlesFetched += candles.length;
 
-            if (candles.length === 0) {
-              reachedEnd = true;
-              break;
-            }
+            // Decide where the next page would start before writing, so the
+            // checkpoint can be stored in the same transaction as the page.
+            // A page shorter than the requested limit (judged on raw tuples,
+            // not on the validated subset) is the oldest available history.
+            const isLastPage = rawCount < limitPerPage;
+            const nextBefore = isLastPage
+              ? null
+              : extractNextOhlcvBeforeTimestamp(candles, before);
+            const reachedOverlap =
+              walk.stopAtOrBefore !== undefined &&
+              candles.length > 0 &&
+              candles[0]!.candleTime.getTime() <=
+                walk.stopAtOrBefore.getTime();
 
-            for (const candle of candles) {
-              await this.prisma.poolOhlcvCandle.upsert({
-                where: {
-                  poolId_timeframe_candleTime: {
-                    poolId: pool.id,
-                    timeframe: candle.timeframe,
-                    candleTime: candle.candleTime,
-                  },
-                },
-                update: {
-                  openUsd: candle.openUsd,
-                  highUsd: candle.highUsd,
-                  lowUsd: candle.lowUsd,
-                  closeUsd: candle.closeUsd,
-                  volumeUsd: candle.volumeUsd,
-                  rawPayload:
-                    candle.rawPayload as unknown as Prisma.InputJsonValue,
-                },
-                create: {
-                  poolId: pool.id,
-                  timeframe: candle.timeframe,
-                  candleTime: candle.candleTime,
-                  openUsd: candle.openUsd,
-                  highUsd: candle.highUsd,
-                  lowUsd: candle.lowUsd,
-                  closeUsd: candle.closeUsd,
-                  volumeUsd: candle.volumeUsd,
-                  rawPayload:
-                    candle.rawPayload as unknown as Prisma.InputJsonValue,
-                },
-              });
-              candlesUpserted += 1;
-
-              if (
-                earliestCandleAt === null ||
-                candle.candleTime.getTime() < earliestCandleAt.getTime()
-              ) {
-                earliestCandleAt = candle.candleTime;
-              }
-              if (
-                latestCandleAt === null ||
-                candle.candleTime.getTime() > latestCandleAt.getTime()
-              ) {
-                latestCandleAt = candle.candleTime;
-              }
-            }
-
-            // Only paginate further back if the returned page was full
-            if (candles.length < limitPerPage) {
-              reachedEnd = true;
-              break;
-            }
-
-            const nextBefore = extractNextOhlcvBeforeTimestamp(
+            await this.persistPage(
+              pool.id,
+              storedTimeframe,
               candles,
-              beforeTimestamp,
+              walk.checkpoint
+                ? {
+                    stateId: state.id,
+                    nextCursor: nextBefore === null ? null : String(nextBefore),
+                  }
+                : undefined,
             );
-            if (nextBefore === null) {
-              reachedEnd = true;
-              break;
+            counters.candlesUpserted += candles.length;
+            for (const candle of candles) {
+              if (
+                counters.earliestCandleAt === null ||
+                candle.candleTime < counters.earliestCandleAt
+              ) {
+                counters.earliestCandleAt = candle.candleTime;
+              }
+              if (
+                counters.latestCandleAt === null ||
+                candle.candleTime > counters.latestCandleAt
+              ) {
+                counters.latestCandleAt = candle.candleTime;
+              }
             }
-            beforeTimestamp = nextBefore;
 
-            await this.prisma.syncState.update({
-              where: { id: state.id },
-              data: { nextCursor: String(beforeTimestamp) },
+            if (nextBefore === null) {
+              return { reachedEnd: true, reachedOverlap, nextBefore: null };
+            }
+            before = nextBefore;
+            if (reachedOverlap) {
+              return { reachedEnd: false, reachedOverlap, nextBefore };
+            }
+          }
+          return { reachedEnd: false, reachedOverlap: false, nextBefore: before ?? null };
+        };
+
+        // Cursor that the next run should resume backfilling from (null = done).
+        let pendingCursor: number | null = null;
+
+        try {
+          if (mode === 'full') {
+            const walk = await walkBackward({
+              startBefore: undefined,
+              pageBudget: maxPages,
+              checkpoint: true,
             });
+            pendingCursor = walk.reachedEnd ? null : walk.nextBefore;
+          } else {
+            // incremental / resume: catch up the newest candles first.
+            const catchUp = latestStored
+              ? await walkBackward({
+                  startBefore: undefined,
+                  pageBudget: maxPages,
+                  stopAtOrBefore: latestStored.candleTime,
+                  checkpoint: false,
+                })
+              : { reachedEnd: false, reachedOverlap: true, nextBefore: null };
+
+            if (!catchUp.reachedEnd && !catchUp.reachedOverlap) {
+              // The gap since the last run was larger than the page budget.
+              // Continue backward from where catch-up stopped next time; that
+              // walk also covers anything below an older resume checkpoint.
+              pendingCursor = catchUp.nextBefore;
+            } else if (mode === 'resume') {
+              const remaining = maxPages - counters.pagesFetched;
+              if (remaining > 0) {
+                const backfill = await walkBackward({
+                  startBefore: savedCursor,
+                  pageBudget: remaining,
+                  checkpoint: true,
+                });
+                pendingCursor = backfill.reachedEnd ? null : backfill.nextBefore;
+              } else {
+                pendingCursor = savedCursor ?? null;
+              }
+            }
           }
 
           const finishedAt = new Date();
-          const status: 'succeeded' | 'partial' = reachedEnd
+          const complete = pendingCursor === null;
+          const status: 'succeeded' | 'partial' = complete
             ? 'succeeded'
             : 'partial';
-          const resultKind: OhlcvResultKind = !reachedEnd
+          const resultKind: OhlcvResultKind = !complete
             ? 'partial'
-            : candlesFetched === 0
+            : counters.candlesFetched === 0
               ? 'empty'
               : 'populated';
 
           await this.prisma.$transaction([
             this.prisma.syncRun.update({
               where: { id: syncRun.id },
-              data: { status, endedAt: finishedAt, apiRequests },
+              data: {
+                status,
+                resultKind,
+                recordsWritten: counters.candlesUpserted,
+                endedAt: finishedAt,
+                apiRequests: counters.apiRequests,
+              },
             }),
             this.prisma.syncState.update({
               where: { id: state.id },
               data: {
-                nextCursor: reachedEnd
-                  ? null
-                  : beforeTimestamp !== undefined
-                    ? String(beforeTimestamp)
-                    : null,
-                lastSuccessfulAt: reachedEnd ? finishedAt : undefined,
+                nextCursor: complete ? null : String(pendingCursor),
+                lastSuccessfulAt: complete ? finishedAt : undefined,
                 lastErrorCode: null,
                 lastErrorMessage: null,
               },
@@ -286,22 +385,23 @@ export class OhlcvSyncService {
           ]);
 
           this.logger.log(
-            `OHLCV sync ${status} (${resultKind}) for ${poolAddress} (${timeframe}) on ${networkId}: candles=${candlesUpserted}, pages=${pagesFetched}.`,
+            `OHLCV sync ${status} (${resultKind}, mode=${mode}) for ${poolAddress} (${storedTimeframe}) on ${networkId}: candles=${counters.candlesUpserted}, pages=${counters.pagesFetched}.`,
           );
 
           return {
             networkId,
             poolAddress,
             timeframe,
+            mode,
             status,
             resultKind,
-            pagesFetched,
-            apiRequests,
-            candlesFetched,
-            candlesUpserted,
-            nextBeforeTimestamp: reachedEnd ? null : (beforeTimestamp ?? null),
-            earliestCandleAt: earliestCandleAt?.toISOString() ?? null,
-            latestCandleAt: latestCandleAt?.toISOString() ?? null,
+            pagesFetched: counters.pagesFetched,
+            apiRequests: counters.apiRequests,
+            candlesFetched: counters.candlesFetched,
+            candlesUpserted: counters.candlesUpserted,
+            nextBeforeTimestamp: pendingCursor,
+            earliestCandleAt: counters.earliestCandleAt?.toISOString() ?? null,
+            latestCandleAt: counters.latestCandleAt?.toISOString() ?? null,
           };
         } catch (error: unknown) {
           const errorCode =
@@ -311,15 +411,17 @@ export class OhlcvSyncService {
           const sanitizedMessage = sanitizeErrorMessage(
             error instanceof Error ? error.message : 'Unknown OHLCV sync error',
           );
-          const runStatus = pagesFetched > 0 ? 'partial' : 'failed';
+          const runStatus = counters.pagesFetched > 0 ? 'partial' : 'failed';
 
           await this.prisma.$transaction([
             this.prisma.syncRun.update({
               where: { id: syncRun.id },
               data: {
                 status: runStatus,
+                resultKind: runStatus,
+                recordsWritten: counters.candlesUpserted,
                 endedAt: new Date(),
-                apiRequests,
+                apiRequests: counters.apiRequests,
                 errorCode,
                 errorMessage: sanitizedMessage,
               },
@@ -334,23 +436,29 @@ export class OhlcvSyncService {
           ]);
 
           this.logger.error(
-            `OHLCV sync ${runStatus} for ${poolAddress} (${timeframe}): ${sanitizedMessage}`,
+            `OHLCV sync ${runStatus} for ${poolAddress} (${storedTimeframe}): ${sanitizedMessage}`,
           );
 
           if (runStatus === 'partial') {
+            const refreshed = await this.prisma.syncState.findUnique({
+              where: { id: state.id },
+              select: { nextCursor: true },
+            });
             return {
               networkId,
               poolAddress,
               timeframe,
+              mode,
               status: 'partial',
               resultKind: 'partial',
-              pagesFetched,
-              apiRequests,
-              candlesFetched,
-              candlesUpserted,
-              nextBeforeTimestamp: beforeTimestamp ?? null,
-              earliestCandleAt: earliestCandleAt?.toISOString() ?? null,
-              latestCandleAt: latestCandleAt?.toISOString() ?? null,
+              pagesFetched: counters.pagesFetched,
+              apiRequests: counters.apiRequests,
+              candlesFetched: counters.candlesFetched,
+              candlesUpserted: counters.candlesUpserted,
+              nextBeforeTimestamp:
+                parseSavedBeforeTimestamp(refreshed?.nextCursor) ?? null,
+              earliestCandleAt: counters.earliestCandleAt?.toISOString() ?? null,
+              latestCandleAt: counters.latestCandleAt?.toISOString() ?? null,
               errorMessage: sanitizedMessage,
             };
           }
@@ -362,24 +470,67 @@ export class OhlcvSyncService {
 
     if (!lockedRun.acquired) {
       this.logger.warn(`Skipping overlapping OHLCV sync for ${resourceKey}.`);
-      return {
-        networkId,
-        poolAddress,
-        timeframe,
-        status: 'skipped',
-        resultKind: 'skipped',
-        reason: 'Sync already in progress for this pool and timeframe',
-        pagesFetched: 0,
-        apiRequests: 0,
-        candlesFetched: 0,
-        candlesUpserted: 0,
-        nextBeforeTimestamp: null,
-        earliestCandleAt: null,
-        latestCandleAt: null,
-      };
+      return skipped(
+        'SKIPPED_IN_PROGRESS',
+        'Sync already in progress for this pool and timeframe',
+      );
     }
 
     return lockedRun.value;
+  }
+
+  /**
+   * Upserts one page of candles on the `(poolId, timeframe, candleTime)` unique
+   * key, optionally storing the backfill checkpoint in the same transaction.
+   * Re-ingesting the same window updates rows in place and never inserts
+   * duplicates.
+   */
+  private async persistPage(
+    poolId: string,
+    storedTimeframe: string,
+    candles: NormalizedOhlcvCandle[],
+    checkpoint?: { stateId: string; nextCursor: string | null },
+  ): Promise<void> {
+    const writes: Prisma.PrismaPromise<unknown>[] = candles.map((candle) => {
+      const values = {
+        openUsd: candle.openUsd,
+        highUsd: candle.highUsd,
+        lowUsd: candle.lowUsd,
+        closeUsd: candle.closeUsd,
+        volumeUsd: candle.volumeUsd,
+        // Store the tuple as decimal strings: Prisma's engine drops the 17th
+        // significant digit when writing JS numbers into a Json column, so
+        // numeric JSON would not round-trip CoinGecko's float values exactly.
+        rawPayload: candle.rawPayload.map((value) => String(value)),
+      };
+      return this.prisma.poolOhlcvCandle.upsert({
+        where: {
+          poolId_timeframe_candleTime: {
+            poolId,
+            timeframe: storedTimeframe,
+            candleTime: candle.candleTime,
+          },
+        },
+        update: values,
+        create: {
+          poolId,
+          timeframe: storedTimeframe,
+          candleTime: candle.candleTime,
+          ...values,
+        },
+      });
+    });
+    if (checkpoint) {
+      writes.push(
+        this.prisma.syncState.update({
+          where: { id: checkpoint.stateId },
+          data: { nextCursor: checkpoint.nextCursor },
+        }),
+      );
+    }
+    if (writes.length > 0) {
+      await this.prisma.$transaction(writes);
+    }
   }
 
   async syncRecentPools(

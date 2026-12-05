@@ -95,6 +95,7 @@ function createMocks(options: {
     eventUpsert,
     syncStateUpdate,
     syncRunUpdate,
+    syncRunCreate,
     poolUpdate,
   };
 }
@@ -251,7 +252,7 @@ describe('LiquidityEventSyncService cursor pagination', () => {
   });
 
   it('skips pools on DEXs that do not support Liquidity Events without calling CoinGecko', async () => {
-    const { service, getLiquidityEvents } = createMocks({
+    const { service, getLiquidityEvents, syncRunCreate } = createMocks({
       supportsLiquidityEvents: false,
     });
 
@@ -262,6 +263,15 @@ describe('LiquidityEventSyncService cursor pagination', () => {
 
     expect(result.status).toBe('skipped');
     expect(getLiquidityEvents).not.toHaveBeenCalled();
+    // The skip is persisted so it can be queried from sync_runs.
+    expect(syncRunCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        status: 'skipped',
+        resultKind: 'skipped',
+        errorCode: 'SKIPPED_UNSUPPORTED_DEX',
+        apiRequests: 0,
+      }),
+    });
   });
 
   it('skips already-persisted event fingerprints on re-ingestion without mutating existing rows', async () => {

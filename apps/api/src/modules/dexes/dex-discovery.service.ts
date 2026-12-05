@@ -8,10 +8,13 @@ import {
 import { CoinGeckoConfig } from '../../integrations/coingecko/coingecko.config';
 import { mapCoinGeckoDex } from '../../integrations/coingecko/mappers/coingecko.mappers';
 import type { CoinGeckoDexResource } from '../../integrations/coingecko/types/coingecko.types';
+import type { IngestionResultKind } from '../../common/utils/ingestion-outcome';
 import { DexesService } from './dexes.service';
 
 export interface DexDiscoveryResult {
   networkId: string;
+  status: 'succeeded';
+  resultKind: IngestionResultKind;
   totalDiscovered: number;
   upsertedCount: number;
   resolvedSupportedDexIds: string[];
@@ -113,11 +116,15 @@ export class DexDiscoveryService {
       const upsertedCount = await this.dexesService.upsertDexes(normalized);
 
       const finishedAt = new Date();
+      const resultKind: IngestionResultKind =
+        dexes.length > 0 ? 'populated' : 'empty';
       await this.prisma.$transaction([
         this.prisma.syncRun.update({
           where: { id: syncRun.id },
           data: {
             status: 'succeeded',
+            resultKind,
+            recordsWritten: upsertedCount,
             endedAt: finishedAt,
             apiRequests,
           },
@@ -138,6 +145,8 @@ export class DexDiscoveryService {
 
       return {
         networkId,
+        status: 'succeeded',
+        resultKind,
         totalDiscovered: dexes.length,
         upsertedCount,
         resolvedSupportedDexIds: resolved,
@@ -159,6 +168,7 @@ export class DexDiscoveryService {
           where: { id: syncRun.id },
           data: {
             status: 'failed',
+            resultKind: 'failed',
             endedAt: new Date(),
             errorCode,
             errorMessage: sanitizedMessage,

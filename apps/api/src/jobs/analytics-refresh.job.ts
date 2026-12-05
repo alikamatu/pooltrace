@@ -24,6 +24,7 @@ export class AnalyticsRefreshJob {
       const overview = await this.analyticsService.getOverview('solana');
       await this.syncTrackingService.finishRun(handle, {
         status: 'succeeded',
+        resultKind: overview.trackedPools > 0 ? 'populated' : 'empty',
         apiRequests: 0,
         metrics: {
           trackedPools: overview.trackedPools,
