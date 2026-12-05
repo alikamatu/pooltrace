@@ -3,6 +3,10 @@ import type { PoolCompositionDto } from '@pooltrace/contracts';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { sanitizeErrorMessage } from '../../common/filters/http-exception.filter';
+import {
+  type IngestionResultKind,
+  recordSkippedRun,
+} from '../../common/utils/ingestion-outcome';
 import { ingestionResourceLock } from '../../common/utils/resource-lock';
 import {
   CoinGeckoApiError,
@@ -20,6 +24,7 @@ export interface PoolDetailSyncResult {
   poolId: string;
   snapshotId: string;
   status: 'succeeded' | 'skipped';
+  resultKind: IngestionResultKind;
   observedAt: string;
   reserveUsd: string | null;
   volume24hUsd: string | null;
@@ -29,6 +34,7 @@ export interface PoolDetailSyncResult {
 export interface PoolDetailBatchResult {
   networkId: string;
   status: 'succeeded' | 'partial' | 'failed';
+  resultKind: IngestionResultKind;
   poolsTargeted: number;
   poolsSucceeded: number;
   failedCount: number;
@@ -227,6 +233,8 @@ export class PoolDetailSyncService {
               where: { id: syncRun.id },
               data: {
                 status: 'succeeded',
+                resultKind: 'populated',
+                recordsWritten: 1,
                 endedAt: finishedAt,
                 apiRequests,
               },
@@ -253,6 +261,7 @@ export class PoolDetailSyncService {
             poolId: saved.poolId,
             snapshotId: saved.snapshotId,
             status: 'succeeded',
+            resultKind: 'populated',
             observedAt: observedAt.toISOString(),
             reserveUsd: bundle.snapshot.reserveUsd,
             volume24hUsd: bundle.snapshot.volume24hUsd,
@@ -274,6 +283,7 @@ export class PoolDetailSyncService {
               where: { id: syncRun.id },
               data: {
                 status: 'failed',
+                resultKind: 'failed',
                 endedAt: new Date(),
                 apiRequests,
                 errorCode,
@@ -301,6 +311,12 @@ export class PoolDetailSyncService {
       this.logger.warn(
         `Skipping overlapping pool detail retrieval for ${resourceKey}.`,
       );
+      await recordSkippedRun(
+        this.prisma,
+        resourceKey,
+        'SKIPPED_IN_PROGRESS',
+        'Sync already in progress for this pool',
+      );
       return {
         networkId: normalizedNetwork,
         poolAddress: normalizedAddress,
@@ -309,6 +325,7 @@ export class PoolDetailSyncService {
         poolId: '',
         snapshotId: '',
         status: 'skipped',
+        resultKind: 'skipped',
         observedAt: startedAt.toISOString(),
         reserveUsd: null,
         volume24hUsd: null,
@@ -365,6 +382,12 @@ export class PoolDetailSyncService {
     return {
       networkId,
       status,
+      resultKind:
+        uniqueAddresses.length === 0
+          ? 'empty'
+          : status === 'succeeded'
+            ? 'populated'
+            : status,
       poolsTargeted: uniqueAddresses.length,
       poolsSucceeded,
       failedCount: failures.length,

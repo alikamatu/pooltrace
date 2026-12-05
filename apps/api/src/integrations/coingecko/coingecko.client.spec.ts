@@ -142,6 +142,35 @@ describe('CoinGeckoClient (Axios)', () => {
     expect(client.getTotalRequests()).toBe(2);
   });
 
+  it('retries 5xx with exponential backoff and throws a sanitized retryable error once retries are exhausted', async () => {
+    const config = createMockConfig();
+    const http = createCoinGeckoAxiosInstance(config);
+    const adapter = vi.fn<AxiosAdapter>().mockImplementation(async (reqConfig) => {
+      throw makeAxiosError(reqConfig, 503);
+    });
+    http.defaults.adapter = adapter;
+    const sleep = vi
+      .spyOn(
+        CoinGeckoClient.prototype as unknown as {
+          sleepWithJitter: (attempt: number, overrideMs?: number) => Promise<void>;
+        },
+        'sleepWithJitter',
+      )
+      .mockResolvedValue(undefined);
+
+    const client = new CoinGeckoClient(config, http);
+    const error = await client.getNetworks(1).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(CoinGeckoApiError);
+    expect((error as CoinGeckoApiError).statusCode).toBe(503);
+    expect((error as CoinGeckoApiError).retryable).toBe(true);
+    expect((error as CoinGeckoApiError).message).not.toContain(config.apiKey);
+    // 1 initial attempt + maxRetries (2) retries, backing off between each.
+    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(client.getTotalRequests()).toBe(3);
+    expect(sleep.mock.calls.map((c) => c[0])).toEqual([0, 1]);
+  });
+
   it('retries on Axios timeout (ECONNABORTED) and succeeds on retry', async () => {
     const config = createMockConfig();
     const http = createCoinGeckoAxiosInstance(config);

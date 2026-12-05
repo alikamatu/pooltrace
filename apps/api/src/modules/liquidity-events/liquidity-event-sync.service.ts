@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { sanitizeErrorMessage } from '../../common/filters/http-exception.filter';
 import { extractNextCursor } from '../../common/utils/pagination';
+import { recordSkippedRun } from '../../common/utils/ingestion-outcome';
 import { ingestionResourceLock } from '../../common/utils/resource-lock';
 import {
   CoinGeckoApiError,
@@ -85,7 +86,15 @@ export class LiquidityEventSyncService {
       include: { dex: true },
     });
 
+    const resourceKey = `pool-events:${networkId}:${poolAddress}`;
+
     if (!pool) {
+      await recordSkippedRun(
+        this.prisma,
+        resourceKey,
+        'SKIPPED_POOL_NOT_FOUND',
+        'Pool not found in database',
+      );
       return {
         networkId,
         poolAddress,
@@ -105,6 +114,12 @@ export class LiquidityEventSyncService {
     }
 
     if (!pool.dex.supportsLiquidityEvents) {
+      await recordSkippedRun(
+        this.prisma,
+        resourceKey,
+        'SKIPPED_UNSUPPORTED_DEX',
+        `DEX ${pool.dexId} does not support Liquidity Events`,
+      );
       return {
         networkId,
         poolAddress,
@@ -125,7 +140,6 @@ export class LiquidityEventSyncService {
 
     const perPage = Math.min(Math.max(1, options.perPage ?? 50), 50);
     const maxPages = Math.min(Math.max(1, options.maxPages ?? 20), 200);
-    const resourceKey = `pool-events:${networkId}:${poolAddress}`;
 
     const lockedRun = await ingestionResourceLock.runExclusive(
       resourceKey,
@@ -302,11 +316,19 @@ export class LiquidityEventSyncService {
             });
           }
 
+          const resultKind: SyncResultKind = !completedFullHistory
+            ? 'partial'
+            : eventsFetched === 0
+              ? 'empty'
+              : 'populated';
+
           await this.prisma.$transaction([
             this.prisma.syncRun.update({
               where: { id: syncRun.id },
               data: {
                 status,
+                resultKind,
+                recordsWritten: eventsInserted,
                 endedAt: finishedAt,
                 apiRequests,
               },
@@ -321,12 +343,6 @@ export class LiquidityEventSyncService {
               },
             }),
           ]);
-
-          const resultKind: SyncResultKind = !completedFullHistory
-            ? 'partial'
-            : eventsFetched === 0
-              ? 'empty'
-              : 'populated';
 
           if (resultKind === 'empty') {
             this.logger.log(
@@ -366,6 +382,8 @@ export class LiquidityEventSyncService {
               where: { id: syncRun.id },
               data: {
                 status: runStatus,
+                resultKind: runStatus,
+                recordsWritten: eventsInserted,
                 endedAt: new Date(),
                 apiRequests,
                 errorCode,
@@ -412,6 +430,12 @@ export class LiquidityEventSyncService {
     if (!lockedRun.acquired) {
       this.logger.warn(
         `Skipping overlapping liquidity event sync for ${resourceKey}.`,
+      );
+      await recordSkippedRun(
+        this.prisma,
+        resourceKey,
+        'SKIPPED_IN_PROGRESS',
+        'Sync already in progress for this pool',
       );
       return {
         networkId,

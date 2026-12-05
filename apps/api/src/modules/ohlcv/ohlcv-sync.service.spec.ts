@@ -32,12 +32,27 @@ function loadDailySampleTuples(): {
   };
 }
 
-function createMocks(options: { savedNextCursor?: string | null } = {}) {
+function createMocks(
+  options: {
+    savedNextCursor?: string | null;
+    lastSuccessfulAt?: Date | null;
+    latestStoredCandleTime?: Date | null;
+  } = {},
+) {
   const poolFindUnique = vi.fn().mockResolvedValue({ id: 'pool-uuid-1' });
   const syncStateUpsert = vi.fn().mockResolvedValue({
     id: 'state-uuid-1',
     nextCursor: options.savedNextCursor ?? null,
+    lastSuccessfulAt: options.lastSuccessfulAt ?? null,
   });
+  const syncStateFindUnique = vi.fn().mockResolvedValue({ nextCursor: null });
+  const candleFindFirst = vi
+    .fn()
+    .mockResolvedValue(
+      options.latestStoredCandleTime
+        ? { candleTime: options.latestStoredCandleTime }
+        : null,
+    );
   const syncStateUpdate = vi.fn().mockResolvedValue({});
   const syncRunCreate = vi.fn().mockResolvedValue({ id: 'run-uuid-1' });
   const syncRunUpdate = vi.fn().mockResolvedValue({});
@@ -46,9 +61,13 @@ function createMocks(options: { savedNextCursor?: string | null } = {}) {
 
   const prisma = {
     pool: { findUnique: poolFindUnique },
-    syncState: { upsert: syncStateUpsert, update: syncStateUpdate },
+    syncState: {
+      upsert: syncStateUpsert,
+      update: syncStateUpdate,
+      findUnique: syncStateFindUnique,
+    },
     syncRun: { create: syncRunCreate, update: syncRunUpdate },
-    poolOhlcvCandle: { upsert: candleUpsert },
+    poolOhlcvCandle: { upsert: candleUpsert, findFirst: candleFindFirst },
     $transaction: transaction,
   } as unknown as PrismaService;
 
@@ -71,6 +90,28 @@ function createMocks(options: { savedNextCursor?: string | null } = {}) {
     candleUpsert,
     syncStateUpdate,
     syncRunUpdate,
+    transaction,
+  };
+}
+
+const DAY = 86_400;
+function dailyTuples(
+  newestTs: number,
+  count: number,
+): CoinGeckoOhlcvTuple[] {
+  // CoinGecko returns newest first.
+  return Array.from({ length: count }, (_, i) => [
+    newestTs - i * DAY,
+    1,
+    2,
+    0.5,
+    1.5,
+    100,
+  ]) as CoinGeckoOhlcvTuple[];
+}
+function page(tuples: CoinGeckoOhlcvTuple[]) {
+  return {
+    data: { type: 'ohlcv_request_response', attributes: { ohlcv_list: tuples } },
   };
 }
 
@@ -203,6 +244,139 @@ describe('OhlcvSyncService (daily OHLCV integration)', () => {
           status: 'failed',
           errorCode: 'HTTP_503',
         }),
+      }),
+    );
+  });
+
+  it('incremental mode stops paging once a page overlaps the latest stored candle', async () => {
+    const newest = 1_796_342_400; // 2026-12-04T00:00:00Z
+    const latestStored = new Date((newest - 3 * DAY) * 1000);
+    const { service, getPoolOhlcv, candleUpsert, syncStateUpdate } =
+      createMocks({
+        lastSuccessfulAt: new Date('2026-12-01T02:00:00Z'),
+        latestStoredCandleTime: latestStored,
+      });
+
+    // A full page reaching back past the stored head; older pages must not be requested.
+    getPoolOhlcv.mockResolvedValueOnce(page(dailyTuples(newest, 5)));
+
+    const result = await service.syncDailyOhlcv('solana', 'PoolAddr', {
+      limitPerPage: 5,
+      maxPages: 10,
+    });
+
+    expect(result.mode).toBe('incremental');
+    expect(result.status).toBe('succeeded');
+    expect(result.pagesFetched).toBe(1);
+    expect(getPoolOhlcv).toHaveBeenCalledTimes(1);
+    expect(candleUpsert).toHaveBeenCalledTimes(5);
+    expect(result.nextBeforeTimestamp).toBeNull();
+    // Catch-up pages must not overwrite the backfill checkpoint.
+    expect(syncStateUpdate).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { nextCursor: expect.any(String) },
+      }),
+    );
+  });
+
+  it('resume mode catches up the head, then continues the backfill from the checkpoint', async () => {
+    const newest = 1_796_342_400;
+    const savedBefore = newest - 30 * DAY;
+    const { service, getPoolOhlcv } = createMocks({
+      savedNextCursor: String(savedBefore),
+      latestStoredCandleTime: new Date((newest - DAY) * 1000),
+    });
+
+    getPoolOhlcv
+      .mockResolvedValueOnce(page(dailyTuples(newest, 3))) // head, overlaps
+      .mockResolvedValueOnce(page(dailyTuples(savedBefore - DAY, 3))) // backfill full
+      .mockResolvedValueOnce(page(dailyTuples(savedBefore - 4 * DAY, 1))); // oldest
+
+    const result = await service.syncDailyOhlcv('solana', 'PoolAddr', {
+      limitPerPage: 3,
+      maxPages: 5,
+    });
+
+    expect(result.mode).toBe('resume');
+    expect(result.status).toBe('succeeded');
+    expect(result.pagesFetched).toBe(3);
+    expect(getPoolOhlcv).toHaveBeenNthCalledWith(
+      1,
+      'PoolAddr',
+      expect.objectContaining({ beforeTimestamp: undefined }),
+      'solana',
+    );
+    expect(getPoolOhlcv).toHaveBeenNthCalledWith(
+      2,
+      'PoolAddr',
+      expect.objectContaining({ beforeTimestamp: savedBefore }),
+      'solana',
+    );
+    expect(getPoolOhlcv).toHaveBeenNthCalledWith(
+      3,
+      'PoolAddr',
+      expect.objectContaining({ beforeTimestamp: savedBefore - 3 * DAY }),
+      'solana',
+    );
+  });
+
+  it('saves a checkpoint and reports partial when maxPages runs out mid-backfill', async () => {
+    const newest = 1_796_342_400;
+    const { service, getPoolOhlcv, syncStateUpdate } = createMocks();
+    getPoolOhlcv
+      .mockResolvedValueOnce(page(dailyTuples(newest, 2)))
+      .mockResolvedValueOnce(page(dailyTuples(newest - 2 * DAY, 2)));
+
+    const result = await service.syncDailyOhlcv('solana', 'PoolAddr', {
+      limitPerPage: 2,
+      maxPages: 2,
+    });
+
+    expect(result.mode).toBe('full');
+    expect(result.status).toBe('partial');
+    expect(result.nextBeforeTimestamp).toBe(newest - 3 * DAY);
+    expect(syncStateUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ nextCursor: String(newest - 3 * DAY) }),
+      }),
+    );
+  });
+
+  it('judges a full page on raw tuples so dropped invalid tuples do not end pagination early', async () => {
+    const newest = 1_796_342_400;
+    const { service, getPoolOhlcv } = createMocks();
+    const first = dailyTuples(newest, 3);
+    first[1] = [newest - DAY, Number.NaN, 2, 0.5, 1.5, 100];
+    getPoolOhlcv
+      .mockResolvedValueOnce(page(first))
+      .mockResolvedValueOnce(page([]));
+
+    const result = await service.syncDailyOhlcv('solana', 'PoolAddr', {
+      limitPerPage: 3,
+    });
+
+    expect(getPoolOhlcv).toHaveBeenCalledTimes(2);
+    expect(result.candlesUpserted).toBe(2);
+    expect(result.status).toBe('succeeded');
+  });
+
+  it('stores aggregated candles under their own timeframe key', async () => {
+    const newest = 1_796_342_400;
+    const { service, getPoolOhlcv, candleUpsert } = createMocks();
+    getPoolOhlcv.mockResolvedValueOnce(page(dailyTuples(newest, 1)));
+
+    await service.syncPoolOhlcv('solana', 'PoolAddr', {
+      timeframe: 'hour',
+      aggregate: 4,
+    });
+
+    expect(candleUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          poolId_timeframe_candleTime: expect.objectContaining({
+            timeframe: 'hour:4',
+          }),
+        },
       }),
     );
   });

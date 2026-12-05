@@ -6,7 +6,7 @@ Solana liquidity intelligence and on-chain market analytics platform built for t
 
 PoolTrace discovers Solana decentralized-exchange (DEX) pools, tracks their current market state through immutable snapshots, records liquidity-addition and liquidity-removal events, stores historical OHLCV candles, and computes transparent, reproducible activity metrics across supported DEXs.
 
-> **Project status:** Monorepo workspaces (`apps/web`, `apps/api`, `packages/contracts`), Docker Compose PostgreSQL 16 (`pooltrace-db`), Prisma migrations (unconstrained `NUMERIC`), authenticated Axios CoinGecko client with strict Zod request/response validation, live ingestion services (`DexDiscoveryService`, `PoolDiscoveryService`, `PoolUpsertService`, `SnapshotSyncService`, `LiquidityEventSyncService`, `OhlcvSyncService`, `SyncTrackingService`), structured operational logging (`GET /api/v1/health/sync`), live API validation ([`docs/api-validation.md`](./docs/api-validation.md)), and **68 unit & PostgreSQL/HTTP integration tests** are complete and verified against live Solana records. Expanded historical OHLCV/LP-event backfills, UI polish, live deployment, and screenshots are in progress per [PoolTrace_Project_Overview.md](./docs/PoolTrace_Project_Overview.md).
+> **Project status:** Monorepo workspaces (`apps/web` with public marketing site on `/` and themed research app under `/app`, `apps/api`, `packages/contracts`), Docker Compose PostgreSQL 16 (`pooltrace-db`), Prisma migrations (unconstrained `NUMERIC` storing up to 74+ decimal places verbatim), authenticated Axios CoinGecko client with strict Zod request/response validation, live ingestion services (`DexDiscoveryService`, `PoolDiscoveryService` with age-cohort window backfill, `PoolDetailSyncService`, append-only `PoolUpsertService`, `SnapshotSyncService`, `LiquidityEventSyncService`, `OhlcvSyncService`, `SyncTrackingService`), empty-result vs failed-request telemetry (`GET /api/v1/health/sync`), live API validation ([`docs/api-validation.md`](./docs/api-validation.md)), and **90 unit & live PostgreSQL/HTTP integration tests across 20 suites** are complete and verified against live Solana PostgreSQL records (`139` pools across `<7d`, `7d–30d`, and `30d+` cohorts, `219` immutable snapshots with `60` verified token compositions, `42` deduplicated LP events, and `160` daily OHLCV candles). Live deployment and final screenshots remain per [PoolTrace_Project_Overview.md](./docs/PoolTrace_Project_Overview.md).
 
 ---
 
@@ -69,15 +69,16 @@ Screenshots will be added under `screenshots/` once the web routes are built fro
 ### MVP scope (P0)
 
 - **Solana DEX registry lookup** — resolves authoritative DEX identifiers from CoinGecko at runtime instead of hardcoding guesses.
-- **Pool discovery & persistence** — discovers Solana pools via Megafilter without excluding low-reserve pools during initial cohort collection.
-- **Immutable market snapshots** — periodically captures reserve, volume, price, and transaction observations with UTC `observed_at` timestamps.
-- **Liquidity event ingestion** — cursor-paginated, idempotently deduplicated LP add/remove event tracking for supported DEXs.
-- **Historical OHLCV candles** — daily (and optional additional timeframe) USD price and trading-volume series.
+- **Windowed pool discovery & persistence** — discovers Solana pools via Megafilter across both fresh launches and bounded age-cohort windows (`pool_created_hour_min` / `pool_created_hour_max` for `7d–30d` and `30d–90d` cohorts) without excluding low-reserve pools.
+- **Individual pool detail & token composition** — retrieves live base/quote token balances, USD liquidity splits, locked LP %, 24h price change, unique traders, and persisted record counts (`GET /api/v1/pools/:network/:address` with optional `?refresh=true`), exposing phantom/stale reserves where actual SOL composition diverges from headline `reserve_in_usd`.
+- **Append-only immutable snapshots & metadata updates** — captures reserve, volume, price, and transaction observations with UTC `observed_at` timestamps (`ON CONFLICT DO NOTHING` semantics) alongside metadata-only updates (`upsertPoolMetadata`) that never overwrite historical snapshots.
+- **Idempotent liquidity event ingestion** — `next_cursor`-paginated, checkpoint-resumable, strictly append-only LP add/remove event tracking with scientific-notation canonical SHA-256 fingerprinting and empty-result vs failed-request separation.
+- **Historical daily OHLCV candles** — backward `before_timestamp`-paginated daily (plus hourly/minute) USD OHLCV series served in latest-N ascending chronological order (`GET /api/v1/pools/:network/:address/ohlcv` with optional `?refresh=true`).
 - **Public site (`/`, `/product`, `/how-it-works`, `/preview`, `/about`)** — marketing pages for the research question, method, and an illustrative sample book. Live figures are not shown there.
-- **Five focused research screens:**
+- **Five focused research screens (light & dark themes under `/app`):**
   - **Market Overview (`/app`)** — tracked pools, classifiable counts, 7d+ and 30d+ activity rates, observed reserve totals, LP event flows, and freshness metadata.
   - **Pool Explorer (`/app/pools`)** — server-side paginated, sortable, filterable pool screener.
-  - **Pool Detail (`/app/pools/[network]/[address]`)** — pool identity, token addresses, current metrics, OHLCV chart, snapshot history, LP events, and Solana explorer links.
+  - **Pool Detail (`/app/pools/[network]/[address]`)** — pool identity, token composition balances & USD liquidity splits, FDV, locked LP %, OHLCV chart, snapshot history, LP events, and Solscan explorer links.
   - **Analytics (`/app/analytics`)** — age-based activity cohorts, weekly creation cohorts, LP event flows, and DEX comparison with sample sizes and coverage disclosures.
   - **Methodology (`/app/methodology`)** — metric formulas, configurable thresholds, coverage caveats, refresh cadence, and CoinGecko attribution.
 
@@ -206,11 +207,15 @@ pooltrace/
 5. **Run live ingestion into PostgreSQL (requires PostgreSQL running & valid `COINGECKO_API_KEY` in `.env`):**
 
    ```bash
-   pnpm sync:dexes       # Stage A: sync Solana DEX registry (resolves pumpswap & meteora-damm-v2)
-   pnpm sync:pools       # Stage B: paginated Megafilter discovery + idempotent token/pool/snapshot upserts
-   pnpm sync:snapshots   # Stage C: fetch current pool details + append immutable snapshots
-   pnpm sync:events      # Stage D: cursor-paginated LP event sync for supported DEXs
-   pnpm sync:status      # Inspect sync_states freshness, pending cursors, and recent sync_runs
+   pnpm sync:dexes                                         # Stage A: sync Solana DEX registry (pumpswap & meteora-damm-v2)
+   pnpm sync:pools 2                                       # Stage B: recent Megafilter discovery + idempotent upserts
+   pnpm sync:pools 2 --min-hours=168 --max-hours=720       # Stage B (cohort): backfill 7d–30d pools without reserve filter
+   pnpm sync:pools 2 --min-hours=720 --max-hours=2160      # Stage B (cohort): backfill 30d–90d pools without reserve filter
+   pnpm sync:pool-detail <addr1> [addr2 ...]               # Stage C: fetch individual pool details + token composition
+   pnpm sync:snapshots                                     # Stage C (batch): refresh stalest monitored pool snapshots
+   pnpm sync:events [--per-page=50] [--max-pages=10] [addr ...]  # Stage D: next_cursor-paginated LP add/remove events
+   pnpm sync:ohlcv [--timeframe=day] [addr ...]            # Stage E: backward-paginated daily/hourly/minute OHLCV candles
+   pnpm sync:status                                        # Inspect sync_states (healthy, emptyResultResources, failed, partial)
    ```
 
 6. **Run CoinGecko API validation scripts (read-only fixture capture):**
@@ -277,7 +282,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-All monetary, price, and token-amount columns use unconstrained PostgreSQL `NUMERIC` (`@db.Decimal` with no precision/scale cap, preserving 80+ fractional digits observed on long-tail Solana tokens) and all timestamps are stored in UTC (`TIMESTAMPTZ`).
+All monetary, price, and token-amount columns use unconstrained PostgreSQL `NUMERIC` (`@db.Decimal` with no precision/scale cap, preserving 74+ fractional digits observed on live Solana tokens and LP events) and all timestamps are stored in UTC (`TIMESTAMPTZ`). API-side totals (`observedReserveTotalUsd`, `grossAddsUsd`, `grossRemovalsUsd`, `netLpEventFlowUsd`) use 80-digit `Prisma.Decimal` arithmetic to prevent IEEE-754 floating-point drift.
 
 ---
 
@@ -358,8 +363,8 @@ Market, pool, OHLCV, and on-chain liquidity event data is powered by the [CoinGe
 ```bash
 pnpm build               # Build @pooltrace/contracts, @pooltrace/api, and @pooltrace/web
 pnpm typecheck           # Run TypeScript typechecking across all workspaces and scripts
-pnpm test                # Run all 16 Vitest unit & integration suites (68 tests)
-pnpm test:integration    # Run NestJS HTTP auth + live PostgreSQL persistence & idempotency tests
+pnpm test                # Run all 20 Vitest unit & live PostgreSQL/HTTP integration suites (90 tests)
+pnpm test:integration    # Run NestJS HTTP auth/detail/OHLCV + live PostgreSQL persistence & idempotency tests
 pnpm db:up               # Start local PostgreSQL container via Docker Compose
 pnpm db:down             # Stop local Docker Compose services
 pnpm db:validate         # Validate prisma/schema.prisma
@@ -367,10 +372,12 @@ pnpm db:generate         # Generate Prisma Client from prisma/schema.prisma
 pnpm db:migrate          # Apply Prisma migrations
 pnpm db:seed             # Seed baseline sync_states checkpoints
 pnpm sync:dexes          # Sync Solana DEX registry into PostgreSQL
-pnpm sync:pools          # Run paginated Megafilter discovery into PostgreSQL
+pnpm sync:pools          # Run paginated Megafilter discovery (supports --min-hours / --max-hours)
+pnpm sync:pool-detail    # Fetch individual pool details + composition for one or more addresses
 pnpm sync:snapshots      # Refresh current pool snapshots into PostgreSQL
-pnpm sync:events         # Run cursor-paginated LP event sync into PostgreSQL
-pnpm sync:status         # Print synchronization status summary from PostgreSQL
+pnpm sync:events         # Run next_cursor-paginated LP event sync (supports --per-page / --max-pages)
+pnpm sync:ohlcv          # Run daily/hourly/minute OHLCV sync into PostgreSQL
+pnpm sync:status         # Print sync health summary (healthy, emptyResultResources, failed, partial)
 pnpm discover:dexes      # Capture /onchain/networks & Solana DEXs fixture
 pnpm discover:pools      # Capture 20-pool Megafilter fixture
 pnpm inspect:pools       # Capture representative pool details fixture
@@ -380,15 +387,15 @@ pnpm sample:ohlcv        # Capture daily & hourly OHLCV fixture
 
 ### Current & planned test coverage
 
-- **Implemented (`68/68` passing across 16 suites):**
-  - Activity classification, null handling, age cohorts, median calculation, canonical decimal fingerprinting, and single-flight resource locks (`activity-classifier.spec.ts`, `idempotency.spec.ts`)
-  - Pagination checkpoint parsing, cursor extraction, and OHLCV `before_timestamp` monotonicity (`pagination.spec.ts`)
-  - Strict Zod external response invariants & live-fixture mapper verification across all 5 JSON fixtures (`coingecko.schemas.spec.ts`, `coingecko.mappers.spec.ts`)
+- **Implemented (`90/90` passing across 20 suites):**
+  - Activity classification, null handling, age cohorts, median calculation, scientific-notation & decimal canonical fingerprinting, and single-flight resource locks (`activity-classifier.spec.ts`, `idempotency.spec.ts`)
+  - Pagination checkpoint parsing, `meta.next_cursor` + `links.next` cursor extraction, and OHLCV `before_timestamp` monotonicity (`pagination.spec.ts`)
+  - Strict Zod external response invariants (non-negative reserves/balances/volumes, `0–100` LP %, token `decimals`/`image_url`, full OHLC `[low, high]` + integer timestamp checks) & live-fixture mapper verification across all 5 JSON fixtures (`coingecko.schemas.spec.ts`, `coingecko.mappers.spec.ts`)
   - Axios CoinGecko client auth, request validation, retries, timeouts, and error sanitization (`coingecko.client.spec.ts`)
   - NestJS DI + local HTTP CoinGecko authentication integration tests (`coingecko.auth.integration.spec.ts`)
   - Global exception filter, secret redaction, `TimeoutInterceptor`, and `ZodValidationPipe` (`http-exception.filter.spec.ts`)
-  - `DexDiscoveryService`, `PoolDiscoveryService`, `PoolUpsertService`, `SnapshotSyncService`, `LiquidityEventSyncService`, and `SyncTrackingService` unit suites
-  - **Live PostgreSQL integration tests** verifying pool/token/snapshot/event/OHLCV duplicate prevention, `first_seen_at` & snapshot history retention, null-reserve `unclassifiable` read-back, and partial-failure checkpoint resumption (`ingestion-idempotency.integration.spec.ts`, `pool-discovery.persistence.integration.spec.ts`)
+  - `DexDiscoveryService`, `PoolDiscoveryService`, `PoolUpsertService` (append-only snapshots & metadata-only updates), `PoolDetailSyncService` / `PoolsService.getPoolDetail`, `SnapshotSyncService`, `LiquidityEventSyncService` (cursor pagination, idempotency, empty-vs-failed separation), `OhlcvSyncService` / `OhlcvService`, and `SyncTrackingService` unit suites
+  - **Live PostgreSQL & NestJS HTTP integration tests** verifying pool/token/snapshot/event/OHLCV duplicate prevention, append-only snapshot & metadata-only updates, null-reserve `unclassifiable` read-back, partial-failure checkpoint resumption, `GET /api/v1/pools/solana/:address`, and `GET /api/v1/pools/solana/:address/ohlcv?timeframe=day` (`ingestion-idempotency.integration.spec.ts`, `pool-discovery.persistence.integration.spec.ts`, `pool-detail.http.integration.spec.ts`, `ohlcv.http.integration.spec.ts`)
 - **Upcoming:** fixture-backed analytics API endpoint integration tests and frontend route smoke tests.
 - **Deployment topology:** Docker Compose running `db` (PostgreSQL 16, configured), plus `api`, `worker`, and `web` services for production deployment.
 

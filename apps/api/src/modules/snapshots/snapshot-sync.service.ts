@@ -7,6 +7,7 @@ import {
 } from '../../integrations/coingecko/coingecko.client';
 import { CoinGeckoConfig } from '../../integrations/coingecko/coingecko.config';
 import { mapCoinGeckoPoolAndSnapshot } from '../../integrations/coingecko/mappers/coingecko.mappers';
+import type { IngestionResultKind } from '../../common/utils/ingestion-outcome';
 import { PoolUpsertService } from '../pools/pool-upsert.service';
 
 export interface SnapshotRefreshOptions {
@@ -27,6 +28,7 @@ export interface SingleSnapshotResult {
 export interface SnapshotBatchResult {
   networkId: string;
   status: 'succeeded' | 'partial' | 'failed';
+  resultKind: IngestionResultKind;
   poolsTargeted: number;
   snapshotsPersisted: number;
   failedCount: number;
@@ -159,12 +161,20 @@ export class SnapshotSyncService {
           : 'failed';
 
     const firstFailure = failures[0]?.error ?? null;
+    const resultKind: IngestionResultKind =
+      status !== 'succeeded'
+        ? status
+        : pools.length === 0
+          ? 'empty'
+          : 'populated';
 
     await this.prisma.$transaction([
       this.prisma.syncRun.update({
         where: { id: syncRun.id },
         data: {
           status,
+          resultKind,
+          recordsWritten: snapshotsPersisted,
           endedAt: finishedAt,
           apiRequests,
           errorCode: failures.length > 0 ? 'SNAPSHOT_ERRORS' : null,
@@ -188,6 +198,7 @@ export class SnapshotSyncService {
     return {
       networkId,
       status,
+      resultKind,
       poolsTargeted: pools.length,
       snapshotsPersisted,
       failedCount: failures.length,

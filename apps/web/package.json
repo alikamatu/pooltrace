@@ -5,7 +5,7 @@
   "description": "PoolTrace Next.js web application for Solana liquidity intelligence.",
   "scripts": {
     "dev": "next dev --port 3000",
-    "build": "next build",
+    "build": "pnpm --filter @pooltrace/contracts build && next build",
     "start": "next start --port 3000",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",

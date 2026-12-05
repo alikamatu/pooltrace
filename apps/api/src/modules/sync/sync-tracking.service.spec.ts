@@ -4,6 +4,24 @@ import type { PrismaService } from '../../common/database/prisma.service';
 import { logStructured } from '../../common/logging/structured-logger';
 import { SyncTrackingService } from './sync-tracking.service';
 
+
+/** Mirrors the service's "latest non-skipped run per resource" query over mocked states. */
+function attachDecisiveRuns(prisma: PrismaService): void {
+  const p = prisma as unknown as {
+    syncState: { findMany: () => Promise<Array<{ id: string; runs: Array<{ status: string }> }>> };
+    syncRun: Record<string, unknown>;
+  };
+  p.syncRun.findMany = vi.fn(async () => {
+    const states = await p.syncState.findMany();
+    return states.flatMap((state) =>
+      state.runs
+        .filter((run) => run.status !== 'skipped')
+        .slice(0, 1)
+        .map((run) => ({ resultKind: null, ...run, syncStateId: state.id })),
+    );
+  });
+}
+
 describe('Structured operational logging & SyncTrackingService', () => {
   it('redacts API keys in structured JSON logs', () => {
     const logger = new Logger('TestLogger');
@@ -80,6 +98,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
       syncState: {
         findMany: vi.fn().mockResolvedValue([
           {
+            id: 'state-1',
             resourceKey: 'dex-registry:solana',
             nextCursor: null,
             lastSuccessfulAt: tenMinAgo,
@@ -99,6 +118,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
             ],
           },
           {
+            id: 'state-2',
             resourceKey: 'pool-discovery:solana',
             nextCursor: '3',
             lastSuccessfulAt: null,
@@ -123,6 +143,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
         aggregate: vi.fn().mockResolvedValue({ _sum: { apiRequests: 12 } }),
       },
     } as unknown as PrismaService;
+    attachDecisiveRuns(prisma);
 
     const service = new SyncTrackingService(prisma);
     const summary = await service.getSyncStatusSummary();
@@ -150,6 +171,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
       syncState: {
         findMany: vi.fn().mockResolvedValue([
           {
+            id: 'state-3',
             resourceKey: 'pool-events:solana:PopulatedPoolAddr11111111111111111111111',
             nextCursor: null,
             lastSuccessfulAt: now,
@@ -169,6 +191,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
             ],
           },
           {
+            id: 'state-4',
             resourceKey: 'pool-events:solana:EmptyLockedPoolAddr111111111111111111111',
             nextCursor: null,
             lastSuccessfulAt: now,
@@ -188,6 +211,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
             ],
           },
           {
+            id: 'state-5',
             resourceKey: 'pool-events:solana:FailedPoolAddr11111111111111111111111111',
             nextCursor: null,
             lastSuccessfulAt: null,
@@ -223,6 +247,7 @@ describe('Structured operational logging & SyncTrackingService', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
     } as unknown as PrismaService;
+    attachDecisiveRuns(prisma);
 
     const service = new SyncTrackingService(prisma);
     const summary = await service.getSyncStatusSummary();
@@ -239,5 +264,75 @@ describe('Structured operational logging & SyncTrackingService', () => {
     expect(summary.resources[1]?.lastStatus).toBe('succeeded');
     expect(summary.resources[2]?.isEmptyResult).toBe(false);
     expect(summary.resources[2]?.lastStatus).toBe('failed');
+  });
+
+  it('does not let a skipped run mask a failed one, and counts skipped-only and never-run resources', async () => {
+    const t = new Date();
+    const run = (id: string, status: string, ms: number, extra = {}) => ({
+      id,
+      status,
+      startedAt: new Date(t.getTime() - ms),
+      endedAt: new Date(t.getTime() - ms + 10),
+      apiRequests: 0,
+      errorCode: null,
+      errorMessage: null,
+      resultKind: status === 'skipped' ? 'skipped' : status,
+      recordsWritten: 0,
+      ...extra,
+    });
+    const base = {
+      nextCursor: null,
+      lastSuccessfulAt: null,
+      lastAttemptedAt: t,
+      lastErrorCode: null,
+      lastErrorMessage: null,
+    };
+    const prisma = {
+      syncState: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            ...base,
+            id: 'a',
+            resourceKey: 'pool-ohlcv:solana:A:day',
+            runs: [
+              run('00000000-0000-0000-0000-00000000000a', 'skipped', 1000, { errorCode: 'SKIPPED_IN_PROGRESS' }),
+              run('00000000-0000-0000-0000-00000000000b', 'failed', 5000, { errorCode: 'HTTP_503' }),
+            ],
+          },
+          {
+            ...base,
+            id: 'b',
+            resourceKey: 'pool-events:solana:B',
+            runs: [run('00000000-0000-0000-0000-00000000000c', 'skipped', 1000)],
+          },
+          {
+            ...base,
+            id: 'c',
+            resourceKey: 'pool-events:solana:C',
+            runs: [run('00000000-0000-0000-0000-00000000000d', 'succeeded', 1000, { resultKind: 'empty' })],
+          },
+          { ...base, id: 'd', resourceKey: 'ohlcv-sync:solana', runs: [] },
+        ]),
+      },
+      syncRun: {
+        aggregate: vi.fn().mockResolvedValue({ _sum: { apiRequests: 0 } }),
+      },
+      pool: { findMany: vi.fn().mockResolvedValue([]) },
+      poolOhlcvCandle: { findMany: vi.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+    attachDecisiveRuns(prisma);
+
+    const summary = await new SyncTrackingService(prisma).getSyncStatusSummary();
+    const byKey = new Map(summary.resources.map((r) => [r.resourceKey, r]));
+
+    expect(byKey.get('pool-ohlcv:solana:A:day')?.lastStatus).toBe('failed');
+    expect(byKey.get('pool-ohlcv:solana:A:day')?.recentRuns[0]?.status).toBe('skipped');
+    expect(byKey.get('pool-events:solana:B')?.lastStatus).toBe('skipped');
+    expect(byKey.get('pool-events:solana:C')?.lastResultKind).toBe('empty');
+    expect(byKey.get('pool-events:solana:C')?.isEmptyResult).toBe(true);
+    expect(summary.failedResources).toBe(1);
+    expect(summary.skippedResources).toBe(1);
+    expect(summary.emptyResultResources).toBe(1);
+    expect(summary.neverRunResources).toBe(1);
   });
 });
