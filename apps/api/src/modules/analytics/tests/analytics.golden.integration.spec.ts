@@ -9,6 +9,7 @@ import {
   DataReadinessResponseSchema,
   DexComparisonResponseSchema,
   LiquidityFlowResponseSchema,
+  MarketActivityResponseSchema,
   OverviewResponseSchema,
   PoolActivityResponseSchema,
   type FlowAggregate,
@@ -25,6 +26,7 @@ import {
 } from '../../../test-support/analytics-fixture';
 import { analyticsFacade, type AnalyticsFacade } from './analytics-facade';
 import { CoverageAnalyticsService } from '../services/coverage-analytics.service';
+import { MarketActivityService } from '../services/market-activity.service';
 
 const envPath = resolve(process.cwd(), '../../.env');
 if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
@@ -44,6 +46,7 @@ describe('Analytics golden dataset (live PostgreSQL)', () => {
   let app: INestApplicationContext | null = null;
   let svc: AnalyticsFacade;
   let readiness: CoverageAnalyticsService;
+  let market: MarketActivityService;
 
   beforeAll(async () => {
     try {
@@ -60,6 +63,7 @@ describe('Analytics golden dataset (live PostgreSQL)', () => {
     app = await NestFactory.createApplicationContext(AppModule, { logger: false });
     svc = analyticsFacade(app);
     readiness = app.get(CoverageAnalyticsService);
+    market = app.get(MarketActivityService);
   }, 60_000);
 
   afterAll(async () => {
@@ -129,12 +133,60 @@ describe('Analytics golden dataset (live PostgreSQL)', () => {
     const o = OverviewResponseSchema.parse(await svc.getOverview(Q));
     expect(o).toMatchObject({
       trackedPools: 8, activePools: 4, classifiablePools: 6, unclassifiablePools: 2,
-      activityRate7dPlus: 60, activityRate30dPlus: 66.67, observedReserveTotalUsd: '65000.00', // exact 64999.99999999999999999, rounded to cents
+      activityRate7dPlus: 60, activityRate30dPlus: 66.67, volume24h: { totalUsd: '15000.00', poolsCounted: 6, poolsWithoutVolume: 2 }, observedReserveTotalUsd: '65000.00', // exact 64999.99999999999999999, rounded to cents
       lpEventFlow: { grossAddsUsd: '1420.00', grossRemovalsUsd: '700.00', netLpEventFlowUsd: '720.00', eventCount: 7 },
       thresholdsSource: 'request',
       activityRate7dPlusStatus: 'insufficient_sample',
       activityRate30dPlusStatus: 'insufficient_sample',
     });
+  });
+
+  it('totals 24h volume from the same snapshots the classification used', async () => {
+    if (!app) return;
+    const o = OverviewResponseSchema.parse(await svc.getOverview(Q));
+    const a = PoolActivityResponseSchema.parse(await svc.getPoolActivity({ ...Q, ...LIST }));
+    const used = a.pools.filter((p) => p.snapshotObservedAt !== null && p.inputs.volume24hUsd !== null);
+    const sum = used.reduce((n, p) => n + Number(p.inputs.volume24hUsd), 0);
+    expect(Number(o.volume24h.totalUsd)).toBeCloseTo(sum, 2);
+    expect(o.volume24h.poolsCounted).toBe(used.length);
+    expect(o.volume24h.poolsCounted + o.volume24h.poolsWithoutVolume).toBe(o.trackedPools);
+    // The no-snapshot and expired-snapshot pools contribute nothing.
+    expect(o.volume24h.poolsWithoutVolume).toBeGreaterThanOrEqual(2);
+  });
+
+  it('builds daily market activity that reconciles with the overview', async () => {
+    if (!app) return;
+    const o = OverviewResponseSchema.parse(await svc.getOverview(Q));
+    const m = MarketActivityResponseSchema.parse(await market.getMarketActivity({ network: NET, asOf: ASOF, days: 180, recentLimit: 50 }));
+    expect(m.windowEnd).toBe(ASOF.slice(0, 10));
+    expect(m.poolCreation.buckets).toHaveLength(180);
+    expect(m.lpFlow.buckets).toHaveLength(180);
+    // Every tracked pool is either charted by creation day or counted as unknown.
+    expect(m.poolCreation.poolsInWindow + m.poolCreation.poolsWithUnknownCreation).toBe(o.trackedPools);
+    expect(m.poolCreation.buckets.reduce((n, b) => n + b.total, 0)).toBe(m.poolCreation.poolsInWindow);
+    for (const b of m.poolCreation.buckets) {
+      expect(Object.values(b.byDex).reduce((n, v) => n + v, 0)).toBe(b.total);
+    }
+    // Daily LP flow over the full history equals the overview's net LP flow (repriced event at 200, not 1,000,100).
+    const sum = (k: 'addsUsd' | 'removesUsd') => m.lpFlow.buckets.reduce((n, b) => n + Number(b[k]), 0).toFixed(2);
+    expect(sum('addsUsd')).toBe(o.lpEventFlow.grossAddsUsd);
+    expect(sum('removesUsd')).toBe(o.lpEventFlow.grossRemovalsUsd);
+    expect(m.lpFlow.buckets.reduce((n, b) => n + b.addCount + b.removeCount, 0)).toBe(o.lpEventFlow.eventCount);
+    expect(m.lpFlow.coveredPools).toBe(o.lpFlowCoverage.coveredPools);
+    // Feed is newest first and never later than asOf.
+    const times = m.recentActivity.map((r) => r.at);
+    expect([...times].sort().reverse()).toEqual(times);
+    expect(times.every((t) => t <= ASOF)).toBe(true);
+    expect(m.recentActivity.filter((r) => r.kind === 'pool_created').every((r) => r.usd === null && r.priceCheck === null)).toBe(true);
+  });
+
+  it('returns zero-filled market activity for a network with no pools', async () => {
+    if (!app) return;
+    const m = MarketActivityResponseSchema.parse(await market.getMarketActivity({ network: EMPTY, asOf: ASOF, days: 7, recentLimit: 10 }));
+    expect(m.dexes).toEqual([]);
+    expect(m.poolCreation.buckets.every((b) => b.total === 0)).toBe(true);
+    expect(m.lpFlow.buckets.every((b) => b.addsUsd === '0.00' && b.removesUsd === '0.00')).toBe(true);
+    expect(m.recentActivity).toEqual([]);
   });
 
   it('compares DEXs with exact medians and withholds verdicts on small samples', async () => {

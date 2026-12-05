@@ -6,9 +6,11 @@ import type {
   DataReadinessResponse,
   DexComparisonResponse,
   LiquidityFlowResponse,
+  MarketActivityResponse,
   OverviewResponse,
   PoolActivityResponse,
 } from '@pooltrace/contracts';
+import { MarketActivityQuerySchema, type MarketActivityQuery } from '@pooltrace/contracts';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
   DataReadinessQueryDtoSchema,
@@ -32,6 +34,7 @@ import { CohortAnalyticsService } from '../services/cohort-analytics.service';
 import { CoverageAnalyticsService } from '../services/coverage-analytics.service';
 import { DexComparisonService } from '../services/dex-comparison.service';
 import { LiquidityFlowService } from '../services/liquidity-flow.service';
+import { MarketActivityService } from '../services/market-activity.service';
 import { OverviewService } from '../services/overview.service';
 import { PoolActivityService } from '../services/pool-activity.service';
 
@@ -46,6 +49,7 @@ export class AnalyticsController {
     @Inject(DexComparisonService) private readonly dexComparison: DexComparisonService,
     @Inject(CoverageAnalyticsService) private readonly coverage: CoverageAnalyticsService,
     @Inject(AnalyticsScopeService) private readonly scope: AnalyticsScopeService,
+    @Inject(MarketActivityService) private readonly marketActivity: MarketActivityService,
   ) {}
 
   @Get('overview')
@@ -54,6 +58,16 @@ export class AnalyticsController {
     @Query(new ZodValidationPipe(OverviewQueryDtoSchema)) query: OverviewQueryDto,
   ): Promise<OverviewResponse> {
     return this.overview.getOverview(query);
+  }
+
+  @Get('analytics/market-activity')
+  @ApiOperation({
+    summary: 'Daily pool creation by DEX, daily LP additions vs removals (covered pools, price-checked USD), and a recent pool-activity feed',
+  })
+  async getMarketActivity(
+    @Query(new ZodValidationPipe(MarketActivityQuerySchema)) query: MarketActivityQuery,
+  ): Promise<MarketActivityResponse> {
+    return this.marketActivity.getMarketActivity(query);
   }
 
   @Get('analytics/pool-activity')

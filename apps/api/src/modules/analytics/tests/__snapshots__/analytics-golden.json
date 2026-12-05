@@ -1906,6 +1906,11 @@
     "activityRate7dPlusStatus": "insufficient_sample",
     "activityRate30dPlusStatus": "insufficient_sample",
     "observedReserveTotalUsd": "65000.00",
+    "volume24h": {
+      "totalUsd": "15000.00",
+      "poolsCounted": 6,
+      "poolsWithoutVolume": 2
+    },
     "lpEventFlow": {
       "grossAddsUsd": "1420.00",
       "grossRemovalsUsd": "700.00",

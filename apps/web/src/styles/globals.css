@@ -23,6 +23,13 @@
   --success-soft: #e6f6ef;
   --danger: #dc2f3c;
   --danger-soft: #fcebec;
+  /* Data-viz series. Validated (CVD, normal-vision, 3:1 vs surface) per mode with
+     the dataviz palette validator; dark steps are selected, not flipped. */
+  --series-1: #6c47ff;
+  --series-2: #00957a;
+  --series-other: #a1a1ab;
+  --flow-add: #257de0;
+  --flow-remove: #e8641f;
   --radius: 12px;
 }
 
@@ -45,6 +52,11 @@
   --success-soft: #0f2a22;
   --danger: #f87178;
   --danger-soft: #2e1417;
+  --series-1: #9b84ff;
+  --series-2: #00a888;
+  --series-other: #6b6b76;
+  --flow-add: #338ced;
+  --flow-remove: #e76624;
 }
 
 @theme inline {
@@ -65,6 +77,11 @@
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-other: var(--series-other);
+  --color-flow-add: var(--flow-add);
+  --color-flow-remove: var(--flow-remove);
   --font-sans: var(--font-geist-sans), "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-lg: var(--radius);

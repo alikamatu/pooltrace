@@ -116,6 +116,35 @@ export interface LiquidityEventFlowRow {
   lastEventAt: Date;
 }
 
+export interface PoolCreationDayRow {
+  dexId: string;
+  /** UTC calendar day, YYYY-MM-DD. */
+  day: string;
+  pools: number;
+}
+
+export interface LpEventDayRow {
+  poolId: string;
+  day: string;
+  kind: 'add' | 'remove';
+  events: number;
+  /** Sum of effective (price-checked) USD; events with NULL effective_usd are left out. */
+  usd: string;
+  /** Events with NULL effective_usd (unpriced, or excluded by a price check). */
+  unvalued: number;
+}
+
+export interface RecentActivityRow {
+  kind: 'pool_created' | 'lp_add' | 'lp_remove';
+  at: Date;
+  address: string;
+  name: string | null;
+  dexId: string;
+  usd: string | null;
+  txHash: string | null;
+  priceCheck: 'ok' | 'unpriced' | 'side_mismatch' | 'off_daily_range' | null;
+}
+
 const toNumber = (v: bigint | number | null | undefined): number =>
   v === null || v === undefined ? 0 : Number(v);
 
@@ -415,6 +444,106 @@ export class AnalyticsRepository {
       excluded: toNumber(r.excluded),
       adjustedStatedUsd: r.adjusted_stated_usd ?? '0',
       adjustedEffectiveUsd: r.adjusted_effective_usd ?? '0',
+    }));
+  }
+
+  /** Pools created per UTC day and DEX in [since, asOf]. */
+  async findPoolCreationsByDay(scope: AnalyticsScope, since: Date): Promise<PoolCreationDayRow[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ dex_id: string; day: string; pools: bigint }>>`
+      SELECT p.dex_id, to_char(p.pool_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, COUNT(*) AS pools
+      FROM pools p
+      WHERE p.network_id = ${scope.network}
+        AND p.pool_created_at >= ${since}
+        AND p.pool_created_at <= ${scope.asOf}
+        ${this.dexFilter(scope)}
+      GROUP BY 1, 2
+      ORDER BY 2, 1`;
+    return rows.map((r) => ({ dexId: r.dex_id, day: r.day, pools: toNumber(r.pools) }));
+  }
+
+  /** Tracked pools (existing at asOf) with no known creation time. */
+  async countPoolsWithUnknownCreation(scope: AnalyticsScope): Promise<number> {
+    const [row] = await this.prisma.$queryRaw<Array<{ n: bigint }>>`
+      SELECT COUNT(*) AS n FROM pools p
+      WHERE p.network_id = ${scope.network}
+        AND p.pool_created_at IS NULL
+        AND p.first_seen_at <= ${scope.asOf}
+        ${this.dexFilter(scope)}`;
+    return toNumber(row?.n);
+  }
+
+  /** LP events per pool, UTC day and kind in [since, asOf], valued with the price-checked effective USD. */
+  async findLpEventsByPoolDay(scope: AnalyticsScope, since: Date): Promise<LpEventDayRow[]> {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ pool_id: string; day: string; kind: 'add' | 'remove'; events: bigint; usd: string | null; unvalued: bigint }>
+    >`
+      SELECT e.pool_id, to_char(e.block_timestamp AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, e.kind,
+             COUNT(*) AS events,
+             SUM(e.effective_usd)::text AS usd,
+             COUNT(*) FILTER (WHERE e.effective_usd IS NULL) AS unvalued
+      FROM liquidity_events_priced e
+      JOIN pools p ON p.id = e.pool_id
+      WHERE p.network_id = ${scope.network}
+        AND e.block_timestamp >= ${since}
+        AND e.block_timestamp <= ${scope.asOf}
+        ${this.dexFilter(scope)}
+      GROUP BY 1, 2, 3
+      ORDER BY 2, 1, 3`;
+    return rows.map((r) => ({
+      poolId: r.pool_id,
+      day: r.day,
+      kind: r.kind,
+      events: toNumber(r.events),
+      usd: r.usd ?? '0',
+      unvalued: toNumber(r.unvalued),
+    }));
+  }
+
+  /** Latest pool creations and LP events at or before asOf, newest first. */
+  async findRecentActivity(scope: AnalyticsScope, limit: number): Promise<RecentActivityRow[]> {
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        kind: RecentActivityRow['kind'];
+        at: Date;
+        address: string;
+        name: string | null;
+        dex_id: string;
+        usd: string | null;
+        tx_hash: string | null;
+        price_check: RecentActivityRow['priceCheck'];
+      }>
+    >`
+      SELECT * FROM (
+        (SELECT 'pool_created' AS kind, p.pool_created_at AS at, p.address, p.name, p.dex_id,
+                NULL::text AS usd, NULL::text AS tx_hash, NULL::text AS price_check
+         FROM pools p
+         WHERE p.network_id = ${scope.network}
+           AND p.pool_created_at <= ${scope.asOf}
+           ${this.dexFilter(scope)}
+         ORDER BY p.pool_created_at DESC
+         LIMIT ${limit})
+        UNION ALL
+        (SELECT CASE e.kind WHEN 'add' THEN 'lp_add' ELSE 'lp_remove' END, e.block_timestamp, p.address, p.name, p.dex_id,
+                e.effective_usd::text, e.tx_hash, e.price_check
+         FROM liquidity_events_priced e
+         JOIN pools p ON p.id = e.pool_id
+         WHERE p.network_id = ${scope.network}
+           AND e.block_timestamp <= ${scope.asOf}
+           ${this.dexFilter(scope)}
+         ORDER BY e.block_timestamp DESC
+         LIMIT ${limit})
+      ) feed
+      ORDER BY at DESC, kind
+      LIMIT ${limit}`;
+    return rows.map((r) => ({
+      kind: r.kind,
+      at: r.at,
+      address: r.address,
+      name: r.name,
+      dexId: r.dex_id,
+      usd: r.usd,
+      txHash: r.tx_hash,
+      priceCheck: r.price_check,
     }));
   }
 

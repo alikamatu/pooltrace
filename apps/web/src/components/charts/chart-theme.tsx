@@ -10,7 +10,18 @@ export const chartColors = {
   grid: 'var(--border)',
   inkSecondary: 'var(--ink-secondary)',
   background: 'var(--background)',
+  surface: 'var(--surface)',
+  surfaceRaised: 'var(--surface-raised)',
+  flowAdd: 'var(--flow-add)',
+  flowRemove: 'var(--flow-remove)',
 } as const;
+
+/**
+ * Categorical slots, in fixed order. A series keeps its slot for as long as it
+ * is on screen; anything past the last slot folds into "Other".
+ */
+export const seriesSlots = ['var(--series-1)', 'var(--series-2)'] as const;
+export const seriesOther = 'var(--series-other)';
 
 export const axisTick = {
   fill: chartColors.muted,

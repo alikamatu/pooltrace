@@ -10,6 +10,7 @@ import {
   DataReadinessResponseSchema,
   DexComparisonResponseSchema,
   LiquidityFlowResponseSchema,
+  MarketActivityResponseSchema,
   OverviewResponseSchema,
   PoolActivityResponseSchema,
   PoolDetailDtoSchema,
@@ -66,6 +67,18 @@ describe('Analytics HTTP API (live PostgreSQL)', () => {
     expect(o.trackedPools).toBe(o.activity.totalPools);
     expect(o.lpEventFlow.eventCount).toBe(o.lpFlowCoverage.totals.eventCount);
     expect(o.thresholdsSource).toBe('config');
+  });
+
+  it('GET /analytics/market-activity returns daily series and a feed, and validates its query', async () => {
+    if (!app) return;
+    const { status, body } = await get('/analytics/market-activity?days=14&recentLimit=5');
+    expect(status).toBe(200);
+    const m = MarketActivityResponseSchema.parse(body);
+    expect(m.poolCreation.buckets).toHaveLength(14);
+    expect(m.lpFlow.buckets.map((b) => b.date)).toEqual(m.poolCreation.buckets.map((b) => b.date));
+    expect(m.recentActivity.length).toBeLessThanOrEqual(5);
+    expect((await get('/analytics/market-activity?days=2')).status).toBe(400);
+    expect((await get('/analytics/market-activity?network=nosuchnet')).status).toBe(404);
   });
 
   it('GET /analytics/cohorts covers all three cohorts, with detail and per-DEX breakdown', async () => {

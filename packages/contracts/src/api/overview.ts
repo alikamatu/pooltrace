@@ -28,6 +28,16 @@ export const OverviewResponseSchema = z.object({
   activityRate7dPlusStatus: CohortDataStatusSchema,
   activityRate30dPlusStatus: CohortDataStatusSchema,
   observedReserveTotalUsd: z.string(),
+  /**
+   * Sum of each pool's 24h volume from the same snapshot its activity
+   * classification used (latest valid snapshot within snapshotMaxAgeMinutes).
+   * Pools without such a snapshot are left out and counted in poolsWithoutVolume.
+   */
+  volume24h: z.object({
+    totalUsd: z.string(),
+    poolsCounted: z.number().int().min(0),
+    poolsWithoutVolume: z.number().int().min(0),
+  }),
   lpEventFlow: LiquidityEventFlowSummarySchema,
   thresholds: ActiveThresholdsSchema,
   thresholdsSource: ThresholdsSourceSchema,

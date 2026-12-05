@@ -3,6 +3,7 @@ import type {
   CohortQuery,
   DexComparisonResponse,
   DexListResponse,
+  MarketActivityResponse,
   MethodologyResponse,
   OhlcvTimeframe,
   OverviewResponse,
@@ -47,6 +48,9 @@ async function apiGet<T>(
 export const poolTraceApi = {
   getOverview: (network = 'solana') =>
     apiGet<OverviewResponse>('/overview', { network }),
+
+  getMarketActivity: (network = 'solana', days = 30, recentLimit = 12) =>
+    apiGet<MarketActivityResponse>('/analytics/market-activity', { network, days, recentLimit }),
 
   getDexes: (network = 'solana') =>
     apiGet<DexListResponse>('/dexes', { network }),

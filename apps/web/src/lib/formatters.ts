@@ -53,6 +53,38 @@ export function formatUsdAxis(value: number): string {
   return formatUsd(value);
 }
 
+/**
+ * Compact USD for headline figures ($667.4K, -$2.13M). Pair with formatUsd
+ * wherever the exact amount matters (hint, tooltip, title attribute).
+ */
+export function formatUsdCompact(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') {
+    return EM_DASH;
+  }
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return EM_DASH;
+  }
+  if (Math.abs(num) < 10_000) {
+    return formatUsd(num);
+  }
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    notation: 'compact',
+    maximumFractionDigits: Math.abs(num) >= 1_000_000 ? 2 : 1,
+  }).format(num);
+}
+
+/** UTC calendar day (YYYY-MM-DD) as a short label, e.g. "Nov 4". */
+export function formatUtcDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) {
+    return EM_DASH;
+  }
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
 export function formatCount(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return EM_DASH;

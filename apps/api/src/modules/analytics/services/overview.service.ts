@@ -58,6 +58,15 @@ export class OverviewService {
     for (const { pool } of classified) {
       if (pool.reserveUsd) reserveTotal = reserveTotal.plus(pool.reserveUsd);
     }
+    // 24h volume from the snapshot each pool was classified on, so stale 24h
+    // figures (older than snapshotMaxAgeMinutes) never inflate the total.
+    let volumeTotal = new D(0);
+    let volumeCounted = 0;
+    for (const { activity: a } of classified) {
+      if (a.snapshotObservedAt === null || a.inputs.volume24hUsd === null) continue;
+      volumeTotal = volumeTotal.plus(a.inputs.volume24hUsd);
+      volumeCounted += 1;
+    }
     const { cells } = buildCohortReport(classified, asOf, [], {
       staleAfterMinutes: this.scope.staleAfterMinutes(),
     });
@@ -76,6 +85,11 @@ export class OverviewService {
       activityRate7dPlusStatus: cell('7dPlus').dataStatus,
       activityRate30dPlusStatus: cell('30dPlus').dataStatus,
       observedReserveTotalUsd: reserveTotal.toFixed(2),
+      volume24h: {
+        totalUsd: volumeTotal.toFixed(2),
+        poolsCounted: volumeCounted,
+        poolsWithoutVolume: classified.length - volumeCounted,
+      },
       lpEventFlow: {
         grossAddsUsd: new D(observed.totals.adds.usd).toFixed(2),
         grossRemovalsUsd: new D(observed.totals.removes.usd).toFixed(2),

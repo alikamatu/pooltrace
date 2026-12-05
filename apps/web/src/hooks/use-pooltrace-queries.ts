@@ -15,6 +15,14 @@ export function useOverviewQuery(network = 'solana') {
   });
 }
 
+export function useMarketActivityQuery(network = 'solana', days = 30) {
+  return useQuery({
+    queryKey: ['market-activity', network, days],
+    queryFn: () => poolTraceApi.getMarketActivity(network, days),
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useDexesQuery(network = 'solana') {
   return useQuery({
     queryKey: ['dexes', network],
