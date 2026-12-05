@@ -9,11 +9,13 @@ import {
   CohortAnalyticsResponseSchema,
   DataReadinessResponseSchema,
   DexComparisonResponseSchema,
+  DexListResponseSchema,
   LiquidityFlowResponseSchema,
   MarketActivityResponseSchema,
   OverviewResponseSchema,
   PoolActivityResponseSchema,
   PoolDetailDtoSchema,
+  PoolListResponseSchema,
 } from '@pooltrace/contracts';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -79,6 +81,34 @@ describe('Analytics HTTP API (live PostgreSQL)', () => {
     expect(m.recentActivity.length).toBeLessThanOrEqual(5);
     expect((await get('/analytics/market-activity?days=2')).status).toBe(400);
     expect((await get('/analytics/market-activity?network=nosuchnet')).status).toBe(404);
+  });
+
+  it('GET /pools finds a pool by its token pair in any spelling', async () => {
+    if (!app) return;
+    const pool = await prisma.pool.findFirst({
+      where: { networkId: 'solana', baseToken: { symbol: { not: null } }, quoteToken: { symbol: { not: null } } },
+      select: { address: true, baseToken: { select: { symbol: true } }, quoteToken: { select: { symbol: true } } },
+    });
+    if (!pool) return;
+    const base = pool.baseToken!.symbol!;
+    const quote = pool.quoteToken!.symbol!;
+    for (const q of [`${base}/${quote}`, `${base.toLowerCase()} ${quote.toLowerCase()}`, `${base} / ${quote}`]) {
+      const r = PoolListResponseSchema.parse((await get(`/pools?limit=100&search=${encodeURIComponent(q)}`)).body);
+      expect(r.data.map((p) => p.address)).toContain(pool.address);
+      // Every result holds both tokens of the pair, in either order.
+      for (const p of r.data) {
+        const symbols = [p.baseToken?.symbol?.toLowerCase(), p.quoteToken?.symbol?.toLowerCase()];
+        expect(symbols.some((s) => s?.startsWith(base.toLowerCase()))).toBe(true);
+        expect(symbols.some((s) => s?.startsWith(quote.toLowerCase()))).toBe(true);
+      }
+    }
+  });
+
+  it('GET /dexes counts tracked pools per DEX', async () => {
+    if (!app) return;
+    const r = DexListResponseSchema.parse((await get('/dexes')).body);
+    const pools = PoolListResponseSchema.parse((await get('/pools?limit=1')).body);
+    expect(r.data.reduce((n, d) => n + d.trackedPools, 0)).toBe(pools.pagination.total);
   });
 
   it('GET /analytics/cohorts covers all three cohorts, with detail and per-DEX breakdown', async () => {

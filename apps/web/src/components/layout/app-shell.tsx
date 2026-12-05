@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { ThemeToggle } from '../theme/theme-toggle';
 import { GlobalSearch } from './global-search';
 import { SidebarNav } from './sidebar-nav';
+import { SyncIndicator } from './sync-indicator';
 
 function sectionLabel(pathname: string): { title: string; crumb?: string } {
   if (pathname === '/app') {
@@ -118,15 +119,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               <p className="truncate text-[13px] font-medium text-ink">{section.title}</p>
             )}
           </div>
-          <div className="order-3 w-full sm:order-none sm:ml-auto sm:w-[260px]">
-            <Suspense
-              fallback={
-                <div className="h-8 rounded-md border border-border bg-surface" />
-              }
-            >
-              <GlobalSearch />
-            </Suspense>
-          </div>
+          {pathname === '/app/pools' ? (
+            // The explorer has its own search box; one per page.
+            <div className="hidden sm:ml-auto sm:block" />
+          ) : (
+            <div className="order-3 w-full sm:order-none sm:ml-auto sm:w-[260px]">
+              <Suspense
+                fallback={
+                  <div className="h-8 rounded-md border border-border bg-surface" />
+                }
+              >
+                <GlobalSearch />
+              </Suspense>
+            </div>
+          )}
+          <SyncIndicator className="hidden md:flex" />
           <ThemeToggle className="order-2 sm:order-none" />
           <span className="order-2 shrink-0 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-muted sm:order-none">
             Solana

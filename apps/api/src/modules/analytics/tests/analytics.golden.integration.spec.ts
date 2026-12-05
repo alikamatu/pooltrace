@@ -12,6 +12,7 @@ import {
   MarketActivityResponseSchema,
   OverviewResponseSchema,
   PoolActivityResponseSchema,
+  PoolEventsResponseSchema,
   type FlowAggregate,
 } from '@pooltrace/contracts';
 import { PrismaClient } from '@prisma/client';
@@ -27,6 +28,7 @@ import {
 import { analyticsFacade, type AnalyticsFacade } from './analytics-facade';
 import { CoverageAnalyticsService } from '../services/coverage-analytics.service';
 import { MarketActivityService } from '../services/market-activity.service';
+import { LiquidityEventsService } from '../../liquidity-events/liquidity-events.service';
 
 const envPath = resolve(process.cwd(), '../../.env');
 if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
@@ -178,6 +180,15 @@ describe('Analytics golden dataset (live PostgreSQL)', () => {
     expect([...times].sort().reverse()).toEqual(times);
     expect(times.every((t) => t <= ASOF)).toBe(true);
     expect(m.recentActivity.filter((r) => r.kind === 'pool_created').every((r) => r.usd === null && r.priceCheck === null)).toBe(true);
+  });
+
+  it('values pool events at the price-checked USD on the pool events endpoint', async () => {
+    if (!app) return;
+    const events = app.get(LiquidityEventsService);
+    const r = PoolEventsResponseSchema.parse(await events.listPoolEvents(NET, fixtureAddress(NET, 'P4')));
+    const suspect = r.data.find((e) => e.volumeInUsd === '1000100')!;
+    expect(suspect).toMatchObject({ priceCheck: 'side_mismatch', effectiveUsd: '200' });
+    expect(r.totals).toMatchObject({ grossRemovalsUsd: '200.00', repricedEvents: 1, unvaluedEvents: 0 });
   });
 
   it('returns zero-filled market activity for a network with no pools', async () => {

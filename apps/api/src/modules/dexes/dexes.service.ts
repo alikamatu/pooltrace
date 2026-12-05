@@ -12,6 +12,7 @@ export class DexesService {
     const rows = await this.prisma.dex.findMany({
       where: { networkId },
       orderBy: [{ supportsLiquidityEvents: 'desc' }, { name: 'asc' }],
+      include: { _count: { select: { pools: true } } },
     });
 
     const data: DexDto[] = rows.map((row) => ({
@@ -21,6 +22,7 @@ export class DexesService {
       name: row.name,
       supportsLiquidityEvents: row.supportsLiquidityEvents,
       lastSyncedAt: row.lastSyncedAt.toISOString(),
+      trackedPools: row._count.pools,
     }));
 
     return {

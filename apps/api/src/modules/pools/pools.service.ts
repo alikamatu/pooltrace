@@ -16,6 +16,7 @@ import { AnalyticsRepository } from '../analytics/repositories/analytics.reposit
 import { FLOW_WINDOWS } from '../analytics/calculations/liquidity-flow';
 import { defaultFreshnessPolicy } from '../analytics/calculations/readiness';
 import { buildPoolAnalytics } from './pool-analytics';
+import { poolSearchWhere } from './pool-search';
 import type { AppEnvConfig } from '../../common/config/env.config';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
@@ -129,24 +130,7 @@ export class PoolsService {
     const where: Prisma.PoolWhereInput = {
       networkId: query.network,
       ...(query.dex ? { dexId: query.dex } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { address: { contains: query.search, mode: 'insensitive' } },
-              { name: { contains: query.search, mode: 'insensitive' } },
-              {
-                baseToken: {
-                  symbol: { contains: query.search, mode: 'insensitive' },
-                },
-              },
-              {
-                quoteToken: {
-                  symbol: { contains: query.search, mode: 'insensitive' },
-                },
-              },
-            ],
-          }
-        : {}),
+      ...poolSearchWhere(query.search),
     };
 
     const rows = await this.prisma.pool.findMany({

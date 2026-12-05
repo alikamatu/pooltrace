@@ -1,5 +1,30 @@
 const EM_DASH = '—';
 
+const SUBSCRIPT = '₀₁₂₃₄₅₆₇₈₉';
+
+/**
+ * Sub-cent amounts keep four significant digits, so token prices like
+ * 0.000000000239 never round to $0.00. Five or more leading zeros are written
+ * the DEX way, with the zero count as a subscript: $0.0₉2388.
+ */
+function formatSubCent(num: number): string {
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  let exponent = Math.floor(Math.log10(abs));
+  let digits = Math.round(abs * 10 ** (3 - exponent));
+  if (digits >= 10_000) {
+    exponent += 1;
+    digits = Math.round(digits / 10);
+  }
+  const sig = String(digits).replace(/0+$/, '');
+  const zeros = -exponent - 1;
+  if (zeros >= 5) {
+    const sub = [...String(zeros)].map((d) => SUBSCRIPT[Number(d)]).join('');
+    return `${sign}$0.0${sub}${sig}`;
+  }
+  return `${sign}$0.${'0'.repeat(zeros)}${sig}`;
+}
+
 /**
  * Format an observed USD amount.
  * Null, blank, and non-numeric values are unknown and render as an em dash.
@@ -15,22 +40,15 @@ export function formatUsd(value: string | number | null | undefined): string {
   }
 
   const abs = Math.abs(num);
-  let maximumFractionDigits = 2;
-  let minimumFractionDigits = 2;
-  if (abs >= 1000) {
-    maximumFractionDigits = 0;
-    minimumFractionDigits = 0;
-  } else if (abs > 0 && abs < 0.01) {
-    const digits = Math.min(8, Math.ceil(-Math.log10(abs)) + 1);
-    maximumFractionDigits = digits;
-    minimumFractionDigits = Math.min(2, digits);
+  if (abs > 0 && abs < 0.01) {
+    return formatSubCent(num);
   }
-
+  const fractionDigits = abs >= 1000 ? 0 : 2;
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    maximumFractionDigits,
-    minimumFractionDigits,
+    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: fractionDigits,
   }).format(num);
 }
 

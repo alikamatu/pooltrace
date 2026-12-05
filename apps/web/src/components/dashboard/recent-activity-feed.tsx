@@ -10,6 +10,7 @@ import {
   solanaTxExplorerUrl,
   truncateAddress,
 } from '../../lib/formatters';
+import { displayLabel } from '../../lib/pools';
 import { dexColor, type DexSeries } from '../charts/dex-series';
 
 const KIND = {
@@ -43,7 +44,7 @@ export function RecentActivityFeed({
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-3">
                 <Link href={href} className="truncate text-[13px] font-medium text-ink hover:underline">
-                  {item.poolName ?? truncateAddress(item.poolAddress)}
+                  {displayLabel(item.poolName) ?? truncateAddress(item.poolAddress)}
                 </Link>
                 <span className="shrink-0 font-mono text-[13px] tabular-nums text-ink">
                   {item.kind === 'pool_created' ? '' : item.usd === null ? 'No USD value' : formatUsd(item.usd)}

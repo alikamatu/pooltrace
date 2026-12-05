@@ -67,7 +67,7 @@ export function OverviewView() {
     <div className="space-y-5">
       <PageHeader
         title="Market overview"
-        description="Pools, activity, reserves and LP flow across the Solana pools PoolTrace tracks."
+        description="PoolTrace follows new Solana liquidity pools from creation, classifies which are still actively traded, and measures their reserves, volume and LP flow from stored observations."
         meta={
           data ? (
             <div>

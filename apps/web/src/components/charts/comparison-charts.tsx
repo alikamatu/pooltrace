@@ -77,7 +77,7 @@ export function DexActivityChart({
                 tickFormatter={(value: number) => `${value}%`}
               />
               <Tooltip
-                cursor={{ fill: '#F6F6F8' }}
+                cursor={{ fill: chartColors.surface }}
                 content={(props) => (
                   <ChartTooltip
                     active={props.active}
@@ -161,7 +161,7 @@ export function DexFlowChart({
                 tickFormatter={(value: number) => formatUsdAxis(value)}
               />
               <Tooltip
-                cursor={{ fill: '#F6F6F8' }}
+                cursor={{ fill: chartColors.surface }}
                 content={(props) => (
                   <ChartTooltip
                     active={props.active}
@@ -202,7 +202,7 @@ export function LpEventChart({ events }: { events: LiquidityEventDto[] }) {
   for (const event of events) {
     const day = event.blockTimestamp.slice(0, 10);
     const bucket = buckets.get(day) ?? { day, adds: null, removes: null };
-    const volume = finiteOrNull(event.volumeInUsd);
+    const volume = finiteOrNull(event.effectiveUsd);
     if (volume !== null) {
       if (event.kind === 'add') {
         bucket.adds = (bucket.adds ?? 0) + volume;
@@ -222,7 +222,7 @@ export function LpEventChart({ events }: { events: LiquidityEventDto[] }) {
       <EmptyState
         compact
         title="No priced LP events yet"
-        description="Add and remove bars appear when event rows include a USD volume."
+        description="Add and remove bars appear when events have a trusted USD value."
       />
     );
   }
@@ -253,7 +253,7 @@ export function LpEventChart({ events }: { events: LiquidityEventDto[] }) {
               tickFormatter={(value: number) => formatUsdAxis(value)}
             />
             <Tooltip
-              cursor={{ fill: '#F6F6F8' }}
+              cursor={{ fill: chartColors.surface }}
               content={(props) => (
                 <ChartTooltip
                   active={props.active}
@@ -266,7 +266,7 @@ export function LpEventChart({ events }: { events: LiquidityEventDto[] }) {
             <Bar
               dataKey="adds"
               name="Adds"
-              fill={chartColors.accent}
+              fill={chartColors.flowAdd}
               radius={[2, 2, 0, 0]}
               maxBarSize={18}
               isAnimationActive={!reducedMotion}
@@ -274,7 +274,7 @@ export function LpEventChart({ events }: { events: LiquidityEventDto[] }) {
             <Bar
               dataKey="removes"
               name="Removals"
-              fill={chartColors.ink}
+              fill={chartColors.flowRemove}
               radius={[2, 2, 0, 0]}
               maxBarSize={18}
               isAnimationActive={!reducedMotion}
@@ -290,11 +290,11 @@ function FlowLegend() {
   return (
     <div className="flex items-center gap-3 text-[12px] text-muted">
       <span className="inline-flex items-center gap-1.5">
-        <i className="size-2 rounded-[2px] bg-accent" aria-hidden="true" />
+        <i className="size-2 rounded-[2px] bg-flow-add" aria-hidden="true" />
         Adds
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <i className="size-2 rounded-[2px] bg-ink" aria-hidden="true" />
+        <i className="size-2 rounded-[2px] bg-flow-remove" aria-hidden="true" />
         Removals
       </span>
     </div>

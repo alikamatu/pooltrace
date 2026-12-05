@@ -1,9 +1,11 @@
 'use client';
 
 import type { OhlcvTimeframe, PoolDetailDto, TokenSummary } from '@pooltrace/contracts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { ApiStatusError, poolTraceApi } from '../../lib/api-client';
 import {
   usePoolDetailQuery,
   usePoolEventsQuery,
@@ -14,12 +16,13 @@ import {
   formatAgeDays,
   formatCount,
   formatUsd,
+  formatUsdCompact,
   formatUtcTimestamp,
   solanaAccountExplorerUrl,
   truncateAddress,
 } from '../../lib/formatters';
 import { errorMessage } from '../../lib/errors';
-import { poolPairLabel } from '../../lib/pools';
+import { displayLabel, poolPairLabel } from '../../lib/pools';
 import { OhlcvChartCard } from '../charts/ohlcv-chart-card';
 import { KpiCard } from '../dashboard/kpi-card';
 import { LiquidityEventsTable } from '../events/liquidity-events-table';
@@ -41,39 +44,63 @@ export function PoolDetailView({
   network: string;
   address: string;
 }) {
-  const [timeframe, setTimeframe] = useState<OhlcvTimeframe>('day');
+  const [chosenTimeframe, setTimeframe] = useState<OhlcvTimeframe | null>(null);
+  const queryClient = useQueryClient();
   const detailQuery = usePoolDetailQuery(network, address);
   const snapshotsQuery = usePoolSnapshotsQuery(network, address);
   const eventsQuery = usePoolEventsQuery(network, address);
-  const ohlcvQuery = usePoolOhlcvQuery(network, address, timeframe);
+  // Young pools have at most a handful of daily candles; start them on hourly.
+  const ageDays = detailQuery.data?.ageDays ?? null;
+  const timeframe: OhlcvTimeframe = chosenTimeframe ?? (ageDays !== null && ageDays < 7 ? 'hour' : 'day');
+  const ohlcvQuery = usePoolOhlcvQuery(network, address, timeframe, detailQuery.isSuccess);
+  const fetchCandles = useMutation({
+    mutationFn: (tf: OhlcvTimeframe) => poolTraceApi.getPoolOhlcv(network, address, tf, true),
+    onSuccess: (data, tf) => {
+      queryClient.setQueryData(['pool-ohlcv', network, address, tf], data);
+      void queryClient.invalidateQueries({ queryKey: ['pool-detail', network, address] });
+    },
+  });
 
   if (detailQuery.isLoading) {
     return <DetailSkeleton />;
   }
 
   if (detailQuery.isError || !detailQuery.data) {
+    const notFound = detailQuery.error instanceof ApiStatusError && detailQuery.error.status === 404;
     return (
       <div className="space-y-5">
         <Link href="/app/pools" className="text-[12px] text-muted hover:text-ink">
           Pools
         </Link>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-[22px] font-medium tracking-[-0.02em] text-ink">Pool</h1>
-          <Freshness observedAt={null} />
+        <div>
+          <h1 className="text-[22px] font-medium tracking-[-0.02em] text-ink">
+            {notFound ? 'Pool not tracked' : 'Pool unavailable'}
+          </h1>
+          <p className="mt-1 break-all font-mono text-[12px] text-muted">{address}</p>
         </div>
-        <ErrorNotice
-          title="Pool not found or API unavailable"
-          detail={errorMessage(detailQuery.error, 'Unable to load pool details.')}
-          onRetry={() => void detailQuery.refetch()}
-        />
-        <StatGrid pool={null} />
-        <Panel title="Price" description="OHLCV close in USD.">
-          <EmptyState
-            compact
-            title="No chart"
-            description="Candles load with the pool."
+        {notFound ? (
+          <Panel title="Not in PoolTrace" description="Only pools found by discovery sync have a detail page.">
+            <EmptyState
+              compact
+              title="PoolTrace does not track a pool at this address"
+              description="Check the address, or search the explorer by token pair."
+            />
+            <div className="-mt-4 flex justify-center pb-6">
+              <Link
+                href="/app/pools"
+                className="inline-flex h-8 items-center rounded-md border border-border bg-surface-raised px-3 text-[12px] font-medium text-ink hover:bg-surface"
+              >
+                Open the pool explorer
+              </Link>
+            </div>
+          </Panel>
+        ) : (
+          <ErrorNotice
+            title="Unable to load this pool"
+            detail={errorMessage(detailQuery.error, 'Unable to load pool details.')}
+            onRetry={() => void detailQuery.refetch()}
           />
-        </Panel>
+        )}
       </div>
     );
   }
@@ -121,7 +148,7 @@ export function PoolDetailView({
             </a>
           </div>
         </div>
-        <Freshness observedAt={pool.lastSeenAt} />
+        <Freshness observedAt={pool.latestSnapshot?.observedAt ?? pool.lastSeenAt} label="Last data update" />
       </div>
 
       <StatGrid pool={pool} accentReserve={reserveKnown} />
@@ -129,8 +156,14 @@ export function PoolDetailView({
       <OhlcvChartCard
         candles={ohlcvQuery.data?.data ?? []}
         timeframe={timeframe}
-        onTimeframeChange={setTimeframe}
+        onTimeframeChange={(tf) => {
+          fetchCandles.reset();
+          setTimeframe(tf);
+        }}
         loading={ohlcvQuery.isLoading}
+        onFetch={() => fetchCandles.mutate(timeframe)}
+        fetching={fetchCandles.isPending}
+        fetchError={fetchCandles.isError ? errorMessage(fetchCandles.error, 'CoinGecko request failed.') : null}
         error={
           ohlcvQuery.isError
             ? errorMessage(ohlcvQuery.error, 'Unable to load candles.')
@@ -284,22 +317,41 @@ function StatGrid({
   pool: PoolDetailDto | null;
   accentReserve?: boolean;
 }) {
+  const snap = pool?.latestSnapshot;
+  const change = pool?.composition?.priceChange24hPct;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <KpiCard
-        label="Observed reserve"
+        label="Reserve"
         tone={accentReserve ? 'accent' : 'default'}
-        value={formatUsd(pool?.latestSnapshot?.reserveUsd)}
+        value={formatUsdCompact(snap?.reserveUsd)}
+        title={formatUsd(snap?.reserveUsd)}
+        hint="Latest snapshot"
       />
       <KpiCard
         label="24h volume"
-        value={formatUsd(pool?.latestSnapshot?.volume24hUsd)}
+        value={formatUsdCompact(snap?.volume24hUsd)}
+        title={formatUsd(snap?.volume24hUsd)}
       />
       <KpiCard
         label="24h transactions"
         value={pool?.transactions24h != null ? formatCount(pool.transactions24h) : '—'}
+        hint={
+          snap?.buyCount24h != null && snap.sellCount24h != null
+            ? `${formatCount(snap.buyCount24h)} buys · ${formatCount(snap.sellCount24h)} sells`
+            : undefined
+        }
       />
-      <KpiCard label="Pool age" value={formatAgeDays(pool?.ageDays)} />
+      <KpiCard
+        label={`${displayLabel(pool?.baseToken?.symbol) ?? 'Base'} price`}
+        value={formatUsd(snap?.baseTokenPriceUsd)}
+        hint={change != null && Number.isFinite(Number(change)) ? `${Number(change) > 0 ? '+' : ''}${Number(change).toFixed(2)}% over 24h` : undefined}
+      />
+      <KpiCard
+        label="Pool age"
+        value={formatAgeDays(pool?.ageDays)}
+        hint={pool?.poolCreatedAt ? `Created ${formatUtcTimestamp(pool.poolCreatedAt)}` : undefined}
+      />
     </div>
   );
 }
@@ -326,10 +378,10 @@ function TokenCard({
         <TokenMark token={token} />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-medium text-ink [unicode-bidi:isolate]">
-            {token?.symbol ?? '—'}
+            {displayLabel(token?.symbol) ?? '—'}
           </p>
           <p className="truncate text-[12px] text-muted [unicode-bidi:isolate]">
-            {token?.name ?? '—'}
+            {displayLabel(token?.name) ?? '—'}
           </p>
         </div>
       </div>
@@ -356,7 +408,7 @@ function TokenCard({
 
 function TokenMark({ token }: { token: TokenSummary | null }) {
   const [failed, setFailed] = useState(false);
-  const symbol = token?.symbol?.slice(0, 1) ?? '?';
+  const symbol = displayLabel(token?.symbol)?.slice(0, 1) ?? '?';
   if (!token?.imageUrl || failed) {
     return (
       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface text-[11px] font-medium text-muted">
@@ -383,8 +435,8 @@ function DetailSkeleton() {
       <span className="sr-only">Loading pool</span>
       <div className="h-4 w-16 animate-pulse rounded bg-surface" />
       <div className="h-8 w-48 animate-pulse rounded bg-surface" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
           <div key={index} className="h-[104px] animate-pulse rounded-lg border border-border bg-surface" />
         ))}
       </div>

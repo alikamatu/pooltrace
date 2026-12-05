@@ -1,26 +1,68 @@
-import type {
-  CohortAnalyticsResponse,
-  CohortQuery,
-  DexComparisonResponse,
-  DexListResponse,
-  MarketActivityResponse,
-  MethodologyResponse,
-  OhlcvTimeframe,
-  OverviewResponse,
-  PoolDetailDto,
-  PoolEventsResponse,
-  PoolListQuery,
-  PoolListResponse,
-  PoolOhlcvResponse,
-  PoolSnapshotsResponse,
-  SyncStatusResponse,
+import {
+  CohortAnalyticsResponseSchema,
+  DexComparisonResponseSchema,
+  DexListResponseSchema,
+  MarketActivityResponseSchema,
+  MethodologyResponseSchema,
+  OverviewResponseSchema,
+  PoolDetailDtoSchema,
+  PoolEventsResponseSchema,
+  PoolListResponseSchema,
+  PoolOhlcvResponseSchema,
+  PoolSnapshotsResponseSchema,
+  SyncStatusResponseSchema,
+  type CohortQuery,
+  type OhlcvTimeframe,
+  type PoolListQuery,
 } from '@pooltrace/contracts';
+
+type ContractIssue = { path: (string | number)[]; message: string };
+
+/** The part of a Zod schema the client uses; web needs no direct zod dependency. */
+type ContractSchema<T> = {
+  safeParse(
+    input: unknown,
+  ): { success: true; data: T } | { success: false; error: { issues: ContractIssue[] } };
+};
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000/api/v1'
 ).replace(/\/+$/, '');
 
+/** The API answered with a non-2xx status. */
+export class ApiStatusError extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+  ) {
+    super(
+      status === 404
+        ? `PoolTrace has no record at ${path}.`
+        : status >= 500
+          ? `The PoolTrace API failed on ${path} (${status}).`
+          : `The PoolTrace API rejected ${path} (${status}).`,
+    );
+    this.name = 'ApiStatusError';
+  }
+}
+
+/** The API answered, but not with the shape the shared contract describes. */
+export class ApiContractError extends Error {
+  constructor(path: string, issues: ContractIssue[]) {
+    const first = issues[0];
+    const where = first?.path.length ? ` at ${first.path.join('.')}` : '';
+    super(`Unexpected response from ${path}${where}: ${first?.message ?? 'invalid shape'}`);
+    this.name = 'ApiContractError';
+  }
+}
+
+/**
+ * GET an API path and validate the body against its contract schema, so a
+ * response that drifted from @pooltrace/contracts shows as an error state
+ * instead of rendering wrong numbers.
+ */
 async function apiGet<T>(
+  schema: ContractSchema<T>,
   path: string,
   params?: Record<string, string | number | undefined>,
 ): Promise<T> {
@@ -39,24 +81,28 @@ async function apiGet<T>(
   });
 
   if (!response.ok) {
-    throw new Error(`PoolTrace API request failed (${response.status})`);
+    throw new ApiStatusError(response.status, path);
   }
 
-  return (await response.json()) as T;
+  const parsed = schema.safeParse(await response.json());
+  if (!parsed.success) {
+    throw new ApiContractError(path, parsed.error.issues);
+  }
+  return parsed.data;
 }
 
 export const poolTraceApi = {
   getOverview: (network = 'solana') =>
-    apiGet<OverviewResponse>('/overview', { network }),
+    apiGet(OverviewResponseSchema, '/overview', { network }),
 
   getMarketActivity: (network = 'solana', days = 30, recentLimit = 12) =>
-    apiGet<MarketActivityResponse>('/analytics/market-activity', { network, days, recentLimit }),
+    apiGet(MarketActivityResponseSchema, '/analytics/market-activity', { network, days, recentLimit }),
 
   getDexes: (network = 'solana') =>
-    apiGet<DexListResponse>('/dexes', { network }),
+    apiGet(DexListResponseSchema, '/dexes', { network }),
 
   getPools: (query: Partial<PoolListQuery>) =>
-    apiGet<PoolListResponse>('/pools', {
+    apiGet(PoolListResponseSchema, '/pools', {
       network: query.network ?? 'solana',
       dex: query.dex,
       search: query.search,
@@ -72,20 +118,17 @@ export const poolTraceApi = {
     }),
 
   getPoolDetail: (network: string, address: string, refresh = false) =>
-    apiGet<PoolDetailDto>(
-      `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}`,
+    apiGet(PoolDetailDtoSchema, `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}`,
       refresh ? { refresh: 'true' } : undefined,
     ),
 
   getPoolSnapshots: (network: string, address: string, limit = 100) =>
-    apiGet<PoolSnapshotsResponse>(
-      `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/snapshots`,
+    apiGet(PoolSnapshotsResponseSchema, `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/snapshots`,
       { limit },
     ),
 
   getPoolEvents: (network: string, address: string, page = 1, limit = 50) =>
-    apiGet<PoolEventsResponse>(
-      `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/events`,
+    apiGet(PoolEventsResponseSchema, `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/events`,
       { page, limit },
     ),
 
@@ -93,23 +136,23 @@ export const poolTraceApi = {
     network: string,
     address: string,
     timeframe: OhlcvTimeframe = 'day',
+    refresh = false,
   ) =>
-    apiGet<PoolOhlcvResponse>(
-      `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/ohlcv`,
-      { timeframe },
+    apiGet(PoolOhlcvResponseSchema, `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/ohlcv`,
+      refresh ? { timeframe, refresh: 'true' } : { timeframe },
     ),
 
   getCohorts: (query: Partial<CohortQuery>) =>
-    apiGet<CohortAnalyticsResponse>('/analytics/cohorts', {
+    apiGet(CohortAnalyticsResponseSchema, '/analytics/cohorts', {
       age: query.age ?? '30d',
       dex: query.dex,
       network: query.network ?? 'solana',
     }),
 
   getDexComparison: (network = 'solana') =>
-    apiGet<DexComparisonResponse>('/analytics/dex-comparison', { network }),
+    apiGet(DexComparisonResponseSchema, '/analytics/dex-comparison', { network }),
 
-  getMethodology: () => apiGet<MethodologyResponse>('/methodology'),
+  getMethodology: () => apiGet(MethodologyResponseSchema, '/methodology'),
 
-  getSyncStatus: () => apiGet<SyncStatusResponse>('/health/sync'),
+  getSyncStatus: () => apiGet(SyncStatusResponseSchema, '/health/sync'),
 };

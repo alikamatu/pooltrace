@@ -62,10 +62,12 @@ export function usePoolOhlcvQuery(
   network: string,
   address: string,
   timeframe: OhlcvTimeframe = 'day',
+  enabled = true,
 ) {
   return useQuery({
     queryKey: ['pool-ohlcv', network, address, timeframe],
     queryFn: () => poolTraceApi.getPoolOhlcv(network, address, timeframe),
+    enabled,
   });
 }
 

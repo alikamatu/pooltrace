@@ -14,9 +14,11 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { useDexesQuery, usePoolsQuery } from '../../hooks/use-pooltrace-queries';
+import { errorMessage } from '../../lib/errors';
 import {
   formatAgeDays,
   formatCount,
+  formatRelativeTime,
   formatUsd,
   formatUtcTimestamp,
   truncateAddress,
@@ -29,71 +31,69 @@ import {
   VOLUME_PRESETS,
   volumePreset,
 } from '../../lib/pool-filters';
-import { errorMessage } from '../../lib/errors';
 import { poolHref, poolPairLabel } from '../../lib/pools';
+import { GlobalSearch } from '../layout/global-search';
 import { EmptyState, ErrorNotice, TableSkeleton } from '../ui/data-state';
 import { FilterChip, FilterGroup } from '../ui/filter-chip';
 import { PageHeader } from '../ui/page-header';
 import { StatusBadge } from '../ui/status-badge';
 
-const SORT_FIELDS = [
-  'createdAt',
-  'reserveUsd',
-  'volume24hUsd',
-  'transactions24h',
-  'lastSeenAt',
-] as const;
+const PAGE_SIZE = 25;
 
-const RIGHT_ALIGNED = new Set<string>([
-  'createdAt',
-  'reserveUsd',
-  'volume24hUsd',
-  'transactions24h',
-  'lastSeenAt',
-]);
+const SORT_OPTIONS: { value: PoolSortField; label: string }[] = [
+  { value: 'createdAt', label: 'Age' },
+  { value: 'reserveUsd', label: 'Reserve' },
+  { value: 'volume24hUsd', label: '24h volume' },
+  { value: 'transactions24h', label: 'Transactions' },
+  { value: 'lastSeenAt', label: 'Last observed' },
+];
+
+const RIGHT_ALIGNED = new Set<string>(['createdAt', 'reserveUsd', 'volume24hUsd', 'transactions24h', 'lastSeenAt']);
+
+const STATUS_OPTIONS: { value: PoolActivityStatus | ''; label: string }[] = [
+  { value: '', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'unclassifiable', label: 'Unclassifiable' },
+];
 
 const columnHelper = createColumnHelper<PoolSummaryDto>();
 
 function isSortField(value: string): value is PoolSortField {
-  return (SORT_FIELDS as readonly string[]).includes(value);
+  return SORT_OPTIONS.some((o) => o.value === value);
 }
 
 function parseStatus(value: string | null): PoolActivityStatus | '' {
-  if (value === 'active' || value === 'inactive' || value === 'unclassifiable') {
-    return value;
-  }
-  return '';
+  return value === 'active' || value === 'inactive' || value === 'unclassifiable' ? value : '';
 }
 
-function parseSort(value: string | null): PoolSortField {
-  if (value && isSortField(value)) {
-    return value;
-  }
-  return 'createdAt';
+/** "Age" sorts by creation time, so youngest-first is createdAt desc. */
+function sortTitle(field: string): string | undefined {
+  return field === 'createdAt' ? 'Sorts by pool creation time' : undefined;
 }
 
-function parseOrder(value: string | null): SortOrder {
-  return value === 'asc' ? 'asc' : 'desc';
+function buysSells(pool: PoolSummaryDto): string | null {
+  const s = pool.latestSnapshot;
+  if (!s || s.buyCount24h === null || s.sellCount24h === null) return null;
+  return `${formatCount(s.buyCount24h)} buys · ${formatCount(s.sellCount24h)} sells`;
 }
 
 const columns = [
   columnHelper.accessor((row) => poolPairLabel(row), {
     id: 'pair',
-    header: 'Pair',
+    header: 'Pool',
     enableSorting: false,
     cell: (info) => {
       const pool = info.row.original;
       return (
-        <div className="min-w-[140px]">
+        <div className="min-w-[150px]">
           <Link
             href={poolHref(pool.networkId, pool.address)}
-            className="font-medium text-ink underline-offset-2 hover:underline"
+            className="font-medium text-ink underline-offset-2 [unicode-bidi:isolate] hover:underline"
           >
             {info.getValue()}
           </Link>
-          {pool.name && pool.name !== info.getValue() ? (
-            <p className="mt-0.5 text-[11px] text-muted">{pool.name}</p>
-          ) : null}
+          <p className="mt-0.5 font-mono text-[11px] text-muted">{truncateAddress(pool.address, 4)}</p>
         </div>
       );
     },
@@ -102,24 +102,16 @@ const columns = [
     id: 'dex',
     header: 'DEX',
     enableSorting: false,
-    cell: (info) => (
-      <span className="text-ink-secondary">{info.getValue()}</span>
-    ),
-  }),
-  columnHelper.accessor('address', {
-    header: 'Address',
-    enableSorting: false,
-    cell: (info) => (
-      <span className="font-mono text-[12px] text-muted">
-        {truncateAddress(info.getValue(), 4)}
-      </span>
-    ),
+    cell: (info) => <span className="text-ink-secondary">{info.getValue()}</span>,
   }),
   columnHelper.accessor('ageDays', {
     id: 'createdAt',
     header: 'Age',
     cell: (info) => (
-      <span className="font-mono tabular-nums text-ink-secondary">
+      <span
+        className="font-mono tabular-nums text-ink-secondary"
+        title={`Created ${formatUtcTimestamp(info.row.original.poolCreatedAt)}`}
+      >
         {formatAgeDays(info.getValue())}
       </span>
     ),
@@ -127,24 +119,24 @@ const columns = [
   columnHelper.accessor((row) => row.latestSnapshot?.reserveUsd ?? null, {
     id: 'reserveUsd',
     header: 'Reserve',
-    cell: (info) => (
-      <span className="font-mono tabular-nums text-ink">{formatUsd(info.getValue())}</span>
-    ),
+    cell: (info) => <span className="font-mono tabular-nums text-ink">{formatUsd(info.getValue())}</span>,
   }),
   columnHelper.accessor((row) => row.latestSnapshot?.volume24hUsd ?? null, {
     id: 'volume24hUsd',
     header: '24h volume',
-    cell: (info) => (
-      <span className="font-mono tabular-nums text-ink">{formatUsd(info.getValue())}</span>
-    ),
+    cell: (info) => <span className="font-mono tabular-nums text-ink">{formatUsd(info.getValue())}</span>,
   }),
   columnHelper.accessor('transactions24h', {
     header: '24h txns',
-    cell: (info) => (
-      <span className="font-mono tabular-nums text-ink">
-        {info.getValue() === null ? '—' : formatCount(info.getValue())}
-      </span>
-    ),
+    cell: (info) => {
+      const split = buysSells(info.row.original);
+      return (
+        <div className="font-mono tabular-nums">
+          <span className="text-ink">{info.getValue() === null ? '—' : formatCount(info.getValue())}</span>
+          {split ? <p className="mt-0.5 text-[11px] text-muted">{split}</p> : null}
+        </div>
+      );
+    },
   }),
   columnHelper.accessor('activityStatus', {
     header: 'Status',
@@ -154,20 +146,14 @@ const columns = [
   columnHelper.accessor('lastSeenAt', {
     header: 'Last observed',
     cell: (info) => (
-      <span className="font-mono text-[12px] tabular-nums text-muted">
-        {formatUtcTimestamp(info.getValue())}
+      <span className="font-mono text-[12px] tabular-nums text-muted" title={formatUtcTimestamp(info.getValue())}>
+        {formatRelativeTime(info.getValue())}
       </span>
     ),
   }),
 ];
 
-function SortHeader<TData, TValue>({
-  column,
-  label,
-}: {
-  column: Column<TData, TValue>;
-  label: string;
-}) {
+function SortHeader<TData, TValue>({ column, label }: { column: Column<TData, TValue>; label: string }) {
   if (!column.getCanSort()) {
     return <span>{label}</span>;
   }
@@ -177,10 +163,8 @@ function SortHeader<TData, TValue>({
     <button
       type="button"
       onClick={column.getToggleSortingHandler()}
-      title={column.id === 'createdAt' ? 'Sorts by pool creation time' : undefined}
-      className={`inline-flex items-center gap-1 ${
-        sorted ? 'text-ink' : 'text-muted hover:text-ink'
-      }`}
+      title={sortTitle(column.id)}
+      className={`inline-flex items-center gap-1 ${sorted ? 'text-ink' : 'text-muted hover:text-ink'}`}
     >
       {label}
       <Icon className={`size-3 ${sorted ? 'text-ink' : 'text-faint'}`} aria-hidden="true" />
@@ -199,27 +183,21 @@ export function PoolExplorerView() {
   const age = agePreset(params.get('age') ?? 'any');
   const reserve = reservePreset(params.get('reserve') ?? 'any');
   const volume = volumePreset(params.get('volume') ?? 'any');
-  const sort = parseSort(params.get('sort'));
-  const order = parseOrder(params.get('order'));
+  const sortParam = params.get('sort');
+  const sort: PoolSortField = sortParam && isSortField(sortParam) ? sortParam : 'createdAt';
+  const order: SortOrder = params.get('order') === 'asc' ? 'asc' : 'desc';
   const pageParam = Number(params.get('page'));
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
   function update(next: Record<string, string | null>, resetPage = true) {
     const sp = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(next)) {
-      if (value === null || value === '' || value === 'any') {
-        sp.delete(key);
-      } else {
-        sp.set(key, value);
-      }
+      if (value === null || value === '' || value === 'any') sp.delete(key);
+      else sp.set(key, value);
     }
-    if (resetPage) {
-      sp.delete('page');
-    }
+    if (resetPage) sp.delete('page');
     const query = sp.toString();
-    router.replace(query.length > 0 ? `${pathname}?${query}` : pathname, {
-      scroll: false,
-    });
+    router.replace(query.length > 0 ? `${pathname}?${query}` : pathname, { scroll: false });
   }
 
   const dexesQuery = useDexesQuery('solana');
@@ -235,13 +213,10 @@ export function PoolExplorerView() {
     sort,
     order,
     page,
-    limit: 25,
+    limit: PAGE_SIZE,
   });
 
-  const sorting: SortingState = useMemo(
-    () => [{ id: sort, desc: order === 'desc' }],
-    [order, sort],
-  );
+  const sorting: SortingState = useMemo(() => [{ id: sort, desc: order === 'desc' }], [order, sort]);
 
   const table = useReactTable({
     data: poolsQuery.data?.data ?? [],
@@ -263,111 +238,77 @@ export function PoolExplorerView() {
     getCoreRowModel: getCoreRowModel(),
   });
 
-  const dexes = dexesQuery.data?.data ?? [];
-  const knownDex = dexes.some((item) => item.dexId === dex);
+  // Only DEXs PoolTrace actually tracks pools on; the registry lists dozens more.
+  const trackedDexes = (dexesQuery.data?.data ?? []).filter((d) => d.trackedPools > 0);
+  const trackedTotal = trackedDexes.reduce((n, d) => n + d.trackedPools, 0);
+  const dexSelectedButUntracked = dex.length > 0 && !trackedDexes.some((d) => d.dexId === dex);
   const filtersActive =
-    search.length > 0 ||
-    dex.length > 0 ||
-    status.length > 0 ||
-    age.id !== 'any' ||
-    reserve.id !== 'any' ||
-    volume.id !== 'any';
-  const total = poolsQuery.data?.pagination.total;
+    search.length > 0 || dex.length > 0 || status.length > 0 || age.id !== 'any' || reserve.id !== 'any' || volume.id !== 'any';
+  const pagination = poolsQuery.data?.pagination;
+  const rows = poolsQuery.data?.data ?? [];
+  const firstRow = pagination && pagination.total > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0;
+  const lastRow = pagination ? Math.min(pagination.total, pagination.page * pagination.limit) : 0;
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Pools"
-        description="Sort and filter persisted Solana pools. Status is the activity classification, not a price signal."
-        meta={
-          <p aria-live="polite">
-            {total === undefined ? '—' : `${formatCount(total)} pools`}
-          </p>
-        }
+        title="Pool explorer"
+        description="Search, filter and sort the Solana pools PoolTrace tracks. Status is the activity classification, not a price signal."
+        meta={<p aria-live="polite">{pagination ? `${formatCount(pagination.total)} matching pools` : '—'}</p>}
       />
 
-      <div className="space-y-3 border-b border-border pb-4">
+      <div className="space-y-3 rounded-lg border border-border bg-surface-raised p-3 sm:p-4">
+        <div className="max-w-md">
+          <GlobalSearch placeholder="Search a token pair, e.g. BONK/SOL" size="md" />
+        </div>
         <FilterGroup label="DEX">
-          <div className="flex max-w-full gap-1 overflow-x-auto pb-0.5">
-            <FilterChip active={dex === ''} onClick={() => update({ dex: null })}>
-              All
+          <FilterChip active={dex === ''} onClick={() => update({ dex: null })}>
+            All <span className="ml-1 font-mono tabular-nums text-faint">{formatCount(trackedTotal)}</span>
+          </FilterChip>
+          {trackedDexes.map((item) => (
+            <FilterChip key={item.dexId} active={dex === item.dexId} onClick={() => update({ dex: item.dexId })}>
+              <span className="whitespace-nowrap">{item.name}</span>
+              <span className="ml-1 font-mono tabular-nums text-faint">{formatCount(item.trackedPools)}</span>
             </FilterChip>
-            {dexes.map((item) => (
-              <FilterChip
-                key={item.dexId}
-                active={dex === item.dexId}
-                onClick={() => update({ dex: item.dexId })}
-              >
-                <span className="whitespace-nowrap">{item.name}</span>
-              </FilterChip>
-            ))}
-            {dex && !knownDex ? (
-              <FilterChip active onClick={() => update({ dex: null })}>
-                {dex}
-              </FilterChip>
-            ) : null}
-          </div>
+          ))}
+          {dexSelectedButUntracked ? (
+            <FilterChip active onClick={() => update({ dex: null })}>
+              {dex}
+            </FilterChip>
+          ) : null}
         </FilterGroup>
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:gap-x-8 lg:gap-y-3">
-          <FilterGroup label="Age">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:flex xl:flex-wrap xl:gap-x-8">
+          <FilterGroup label="Pool age">
             {AGE_PRESETS.map((preset) => (
-              <FilterChip
-                key={preset.id}
-                active={age.id === preset.id}
-                onClick={() => update({ age: preset.id })}
-              >
+              <FilterChip key={preset.id} active={age.id === preset.id} onClick={() => update({ age: preset.id })}>
                 {preset.label}
               </FilterChip>
             ))}
           </FilterGroup>
           <FilterGroup label="Min reserve">
             {RESERVE_PRESETS.map((preset) => (
-              <FilterChip
-                key={preset.id}
-                active={reserve.id === preset.id}
-                onClick={() => update({ reserve: preset.id })}
-              >
+              <FilterChip key={preset.id} active={reserve.id === preset.id} onClick={() => update({ reserve: preset.id })}>
                 {preset.label}
               </FilterChip>
             ))}
           </FilterGroup>
-          <FilterGroup label="Min volume">
+          <FilterGroup label="Min 24h volume">
             {VOLUME_PRESETS.map((preset) => (
-              <FilterChip
-                key={preset.id}
-                active={volume.id === preset.id}
-                onClick={() => update({ volume: preset.id })}
-              >
+              <FilterChip key={preset.id} active={volume.id === preset.id} onClick={() => update({ volume: preset.id })}>
                 {preset.label}
               </FilterChip>
             ))}
           </FilterGroup>
           <FilterGroup label="Status">
-            <FilterChip active={status === ''} onClick={() => update({ status: null })}>
-              All
-            </FilterChip>
-            <FilterChip
-              active={status === 'active'}
-              onClick={() => update({ status: 'active' })}
-            >
-              Active
-            </FilterChip>
-            <FilterChip
-              active={status === 'inactive'}
-              onClick={() => update({ status: 'inactive' })}
-            >
-              Inactive
-            </FilterChip>
-            <FilterChip
-              active={status === 'unclassifiable'}
-              onClick={() => update({ status: 'unclassifiable' })}
-            >
-              Unclassifiable
-            </FilterChip>
+            {STATUS_OPTIONS.map((o) => (
+              <FilterChip key={o.label} active={status === o.value} onClick={() => update({ status: o.value || null })}>
+                {o.label}
+              </FilterChip>
+            ))}
           </FilterGroup>
         </div>
         {filtersActive ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             {search ? (
               <button
                 type="button"
@@ -381,25 +322,44 @@ export function PoolExplorerView() {
             ) : null}
             <button
               type="button"
-              onClick={() =>
-                update({
-                  search: null,
-                  dex: null,
-                  status: null,
-                  age: null,
-                  reserve: null,
-                  volume: null,
-                })
-              }
+              onClick={() => update({ search: null, dex: null, status: null, age: null, reserve: null, volume: null })}
               className="h-7 rounded-md px-2 text-[12px] font-medium text-muted hover:bg-surface hover:text-ink"
             >
-              Clear filters
+              Clear all filters
             </button>
           </div>
         ) : null}
       </div>
 
       <section className="overflow-hidden rounded-lg border border-border bg-surface-raised">
+        {/* Sorting for the card layout, where there are no column headers. */}
+        <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 md:hidden">
+          <label htmlFor="pool-sort" className="text-[12px] text-muted">
+            Sort by
+          </label>
+          <select
+            id="pool-sort"
+            value={sort}
+            onChange={(e) => update({ sort: e.target.value, order })}
+            className="h-7 rounded-md border border-border bg-surface px-1.5 text-[12px] text-ink"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => update({ order: order === 'desc' ? 'asc' : 'desc' })}
+            className="ml-auto inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[12px] text-ink"
+            aria-label={`Sort ${order === 'desc' ? 'descending' : 'ascending'}; switch order`}
+          >
+            {order === 'desc' ? <ArrowDown className="size-3" aria-hidden /> : <ArrowUp className="size-3" aria-hidden />}
+            {sort === 'createdAt' ? (order === 'desc' ? 'Newest' : 'Oldest') : order === 'desc' ? 'High → low' : 'Low → high'}
+          </button>
+        </div>
+
         {poolsQuery.isLoading ? (
           <TableSkeleton />
         ) : poolsQuery.isError ? (
@@ -410,102 +370,132 @@ export function PoolExplorerView() {
               onRetry={() => void poolsQuery.refetch()}
             />
           </div>
-        ) : !poolsQuery.data || poolsQuery.data.data.length === 0 ? (
+        ) : rows.length === 0 ? (
           <EmptyState
             title={filtersActive ? 'No pools match these filters' : 'No pools yet'}
-            description="DEX registry sync and pool discovery fill this table. Unknown reserves stay as an em dash."
+            description={
+              filtersActive
+                ? 'Try a broader age or reserve range, or a different pair spelling.'
+                : 'DEX registry sync and pool discovery fill this table.'
+            }
           />
         ) : (
-          <>
-            <div className={poolsQuery.isFetching ? 'opacity-60' : undefined}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[920px] border-collapse text-left text-[13px]">
-                  <thead>
-                    {table.getHeaderGroups().map((headerGroup) => (
-                      <tr
-                        key={headerGroup.id}
-                        className="border-b border-border text-[11px] font-medium text-muted"
-                      >
-                        {headerGroup.headers.map((header) => {
-                          const alignRight = RIGHT_ALIGNED.has(header.column.id);
-                          return (
-                            <th
-                              key={header.id}
-                              className={`h-9 px-3 font-medium ${alignRight ? 'text-right' : 'text-left'} ${header.column.id === 'pair' ? 'pl-4' : ''} ${header.column.id === 'lastSeenAt' ? 'pr-4' : ''}`}
-                              aria-sort={
-                                header.column.getIsSorted() === 'asc'
-                                  ? 'ascending'
-                                  : header.column.getIsSorted() === 'desc'
-                                    ? 'descending'
-                                    : 'none'
-                              }
-                            >
-                              {header.isPlaceholder ? null : (
+          <div className={poolsQuery.isFetching ? 'opacity-60 transition-opacity' : undefined}>
+            <ul className="divide-y divide-border md:hidden">
+              {rows.map((pool) => (
+                <PoolCard key={pool.id} pool={pool} />
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
+                <thead>
+                  {table.getHeaderGroups().map((headerGroup) => (
+                    <tr key={headerGroup.id} className="border-b border-border text-[11px] font-medium text-muted">
+                      {headerGroup.headers.map((header) => {
+                        const alignRight = RIGHT_ALIGNED.has(header.column.id);
+                        const sorted = header.column.getIsSorted();
+                        return (
+                          <th
+                            key={header.id}
+                            className={`h-9 px-3 font-medium ${alignRight ? 'text-right' : 'text-left'} ${header.column.id === 'pair' ? 'pl-4' : ''} ${header.column.id === 'lastSeenAt' ? 'pr-4' : ''}`}
+                            aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                          >
+                            {header.isPlaceholder ? null : (
                               <SortHeader
                                 column={header.column}
-                                label={
-                                  typeof header.column.columnDef.header === 'string'
-                                    ? header.column.columnDef.header
-                                    : header.column.id
-                                }
+                                label={typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.column.id}
                               />
                             )}
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </thead>
-                  <tbody>
-                    {table.getRowModel().rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className="border-b border-border last:border-0 hover:bg-surface"
-                      >
-                        {row.getVisibleCells().map((cell) => {
-                          const alignRight = RIGHT_ALIGNED.has(cell.column.id);
-                          return (
-                            <td
-                              key={cell.id}
-                              className={`h-10 px-3 align-middle ${alignRight ? 'text-right' : 'text-left'} ${cell.column.id === 'pair' ? 'pl-4' : ''} ${cell.column.id === 'lastSeenAt' ? 'pr-4' : ''}`}
-                            >
-                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.map((row) => (
+                    <tr key={row.id} className="border-b border-border last:border-0 hover:bg-surface">
+                      {row.getVisibleCells().map((cell) => {
+                        const alignRight = RIGHT_ALIGNED.has(cell.column.id);
+                        return (
+                          <td
+                            key={cell.id}
+                            className={`px-3 py-2 align-middle ${alignRight ? 'text-right' : 'text-left'} ${cell.column.id === 'pair' ? 'pl-4' : ''} ${cell.column.id === 'lastSeenAt' ? 'pr-4' : ''}`}
+                          >
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12px] text-muted">
-              <span>
-                Page {formatCount(poolsQuery.data.pagination.page)} of{' '}
-                {formatCount(Math.max(1, poolsQuery.data.pagination.totalPages))}
-              </span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => update({ page: String(page - 1) }, false)}
-                  className="h-7 rounded-md px-2 font-medium text-ink-secondary hover:bg-surface disabled:text-faint"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= poolsQuery.data.pagination.totalPages}
-                  onClick={() => update({ page: String(page + 1) }, false)}
-                  className="h-7 rounded-md px-2 font-medium text-ink-secondary hover:bg-surface disabled:text-faint"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          </>
+          </div>
         )}
+
+        {pagination && pagination.total > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12px] text-muted">
+            <span className="tabular-nums">
+              {formatCount(firstRow)}–{formatCount(lastRow)} of {formatCount(pagination.total)}
+            </span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => update({ page: String(page - 1) }, false)}
+                className="h-7 rounded-md px-2 font-medium text-ink-secondary hover:bg-surface disabled:text-faint disabled:hover:bg-transparent"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={page >= pagination.totalPages}
+                onClick={() => update({ page: String(page + 1) }, false)}
+                className="h-7 rounded-md px-2 font-medium text-ink-secondary hover:bg-surface disabled:text-faint disabled:hover:bg-transparent"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
     </div>
+  );
+}
+
+/** Phone layout: one card per pool with every column of the table. */
+function PoolCard({ pool }: { pool: PoolSummaryDto }) {
+  const split = buysSells(pool);
+  return (
+    <li>
+      <Link href={poolHref(pool.networkId, pool.address)} className="block px-4 py-3 hover:bg-surface">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-medium text-ink [unicode-bidi:isolate]">{poolPairLabel(pool)}</p>
+            <p className="mt-0.5 text-[12px] text-muted">
+              {pool.dexName ?? pool.dexId} · {formatAgeDays(pool.ageDays)} old
+            </p>
+          </div>
+          <StatusBadge status={pool.activityStatus} />
+        </div>
+        <dl className="mt-2.5 grid grid-cols-3 gap-2 text-[12px]">
+          <div>
+            <dt className="text-muted">Reserve</dt>
+            <dd className="mt-0.5 truncate font-mono tabular-nums text-ink">{formatUsd(pool.latestSnapshot?.reserveUsd)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">24h volume</dt>
+            <dd className="mt-0.5 truncate font-mono tabular-nums text-ink">{formatUsd(pool.latestSnapshot?.volume24hUsd)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">24h txns</dt>
+            <dd className="mt-0.5 truncate font-mono tabular-nums text-ink" title={split ?? undefined}>
+              {pool.transactions24h === null ? '—' : formatCount(pool.transactions24h)}
+            </dd>
+          </div>
+        </dl>
+      </Link>
+    </li>
   );
 }

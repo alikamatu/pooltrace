@@ -4,7 +4,13 @@ import { Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export function GlobalSearch() {
+export function GlobalSearch({
+  placeholder = 'Search pools',
+  size = 'sm',
+}: {
+  placeholder?: string;
+  size?: 'sm' | 'md';
+} = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
@@ -97,10 +103,10 @@ export function GlobalSearch() {
         type="text"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="Search pools"
-        aria-label="Search pools"
+        placeholder={placeholder}
+        aria-label="Search pools by token pair, symbol or address"
         aria-keyshortcuts="/"
-        className="h-8 w-full rounded-md border border-border bg-surface pr-8 pl-8 text-[13px] text-ink placeholder:text-faint"
+        className={`w-full rounded-md border border-border bg-surface pr-8 pl-8 text-[13px] text-ink placeholder:text-faint ${size === 'md' ? 'h-9' : 'h-8'}`}
       />
       {draft.length === 0 ? (
         <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-border bg-background px-1 font-mono text-[10px] text-muted sm:inline">

@@ -6,6 +6,7 @@ import {
   PoolActivityStatusSchema,
 } from '../analytics/activity';
 import { PoolAnalyticsSummarySchema } from '../analytics/pool-summary';
+import { PriceCheckSchema } from '../analytics/liquidity-flow';
 
 export { PoolActivityStatusSchema };
 export type { PoolActivityStatus } from '../analytics/activity';
@@ -154,7 +155,14 @@ export const LiquidityEventDtoSchema = z.object({
   quoteTokenAmount: z.string().nullable(),
   baseTokenPriceUsd: z.string().nullable(),
   quoteTokenPriceUsd: z.string().nullable(),
+  /** USD value as the provider stated it. */
   volumeInUsd: z.string().nullable(),
+  /**
+   * USD value PoolTrace counts after its price checks: the stated value when it
+   * passes, a re-derived value when it does not, null when unpriced or excluded.
+   */
+  effectiveUsd: z.string().nullable(),
+  priceCheck: PriceCheckSchema,
 });
 
 export type LiquidityEventDto = z.infer<typeof LiquidityEventDtoSchema>;
@@ -164,11 +172,16 @@ export const PoolEventsResponseSchema = z.object({
   poolAddress: z.string(),
   supportsLiquidityEvents: z.boolean(),
   eventCoverageStartAt: z.string().datetime().nullable(),
+  /** Sums of effectiveUsd over every event of the pool (not just this page). */
   totals: z.object({
     grossAddsUsd: z.string(),
     grossRemovalsUsd: z.string(),
     netFlowUsd: z.string(),
     eventCount: z.number().int().min(0),
+    /** Events with no effective USD (unpriced or excluded); the sums are lower bounds when > 0. */
+    unvaluedEvents: z.number().int().min(0),
+    /** Events whose stated USD failed a price check and were counted at a re-derived value. */
+    repricedEvents: z.number().int().min(0),
   }),
   data: z.array(LiquidityEventDtoSchema),
   pagination: PaginationMetaSchema,
