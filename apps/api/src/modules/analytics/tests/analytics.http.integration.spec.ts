@@ -16,6 +16,8 @@ import {
   PoolActivityResponseSchema,
   PoolDetailDtoSchema,
   PoolListResponseSchema,
+  ReserveDistributionResponseSchema,
+  VolumeTrendResponseSchema,
 } from '@pooltrace/contracts';
 import { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -81,6 +83,39 @@ describe('Analytics HTTP API (live PostgreSQL)', () => {
     expect(m.recentActivity.length).toBeLessThanOrEqual(5);
     expect((await get('/analytics/market-activity?days=2')).status).toBe(400);
     expect((await get('/analytics/market-activity?network=nosuchnet')).status).toBe(404);
+  });
+
+  it('GET /analytics/reserve-distribution buckets every pool and adds up to the overview reserve', async () => {
+    if (!app) return;
+    const { status, body } = await get('/analytics/reserve-distribution');
+    expect(status).toBe(200);
+    const r = ReserveDistributionResponseSchema.parse(body);
+    const overview = OverviewResponseSchema.parse((await get('/overview')).body);
+    expect(r.poolsWithReserve + r.poolsWithoutReserve).toBe(overview.trackedPools);
+    expect(r.buckets.reduce((n, b) => n + b.pools, 0)).toBe(r.poolsWithReserve);
+    const cents = (v: string) => Math.round(Number(v) * 100);
+    expect(r.buckets.reduce((n, b) => n + cents(b.reserveUsd), 0)).toBe(cents(r.totalReserveUsd));
+    expect(r.totalReserveUsd).toBe(overview.observedReserveTotalUsd);
+    for (const b of r.buckets) {
+      expect(Object.values(b.byDex).reduce((n, v) => n + v, 0)).toBe(b.pools);
+    }
+  });
+
+  it('GET /analytics/volume-trend sums persisted daily candles and validates its query', async () => {
+    if (!app) return;
+    const { status, body } = await get('/analytics/volume-trend?days=14');
+    expect(status).toBe(200);
+    const v = VolumeTrendResponseSchema.parse(body);
+    expect(v.buckets).toHaveLength(14);
+    expect(v.buckets.filter((b) => b.partial).length).toBeLessThanOrEqual(1);
+    expect(v.poolsWithDailyCandles).toBeLessThanOrEqual(v.trackedPools);
+    const since = new Date(`${v.windowStart}T00:00:00Z`);
+    const [row] = await prisma.$queryRaw<Array<{ usd: string | null }>>`
+      SELECT SUM(c.volume_usd)::text AS usd FROM pool_ohlcv_candles c JOIN pools p ON p.id = c.pool_id
+      WHERE p.network_id = 'solana' AND c.timeframe = 'day' AND c.candle_time >= ${since} AND c.candle_time <= ${new Date(v.asOf)}`;
+    const cents = (x: string | null) => Math.round(Number(x ?? 0) * 100);
+    expect(v.buckets.reduce((n, b) => n + cents(b.volumeUsd), 0)).toBeCloseTo(cents(row?.usd ?? '0'), -1);
+    expect((await get('/analytics/volume-trend?days=3')).status).toBe(400);
   });
 
   it('GET /pools finds a pool by its token pair in any spelling', async () => {

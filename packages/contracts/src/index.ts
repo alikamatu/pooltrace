@@ -4,6 +4,7 @@ export * from './api/dexes';
 export * from './api/pools';
 export * from './api/overview';
 export * from './api/market-activity';
+export * from './api/market-structure';
 export * from './api/methodology';
 export * from './analytics/cohorts';
 export * from './analytics/data-readiness';

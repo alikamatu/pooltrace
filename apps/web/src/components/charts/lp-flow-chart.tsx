@@ -1,6 +1,5 @@
 'use client';
 
-import type { MarketActivityResponse } from '@pooltrace/contracts';
 import {
   Bar,
   BarChart,
@@ -57,21 +56,36 @@ function signedAxis(maxUp: number, maxDown: number): { ticks: number[]; domain: 
   return { ticks, domain: [-down.edge, up.edge] };
 }
 
+/** One UTC day of LP flow, as the API reports it (decimal strings). */
+export interface LpFlowDay {
+  date: string;
+  addsUsd: string;
+  removesUsd: string;
+  addCount: number;
+  removeCount: number;
+  /** Events with no trusted USD value that day. */
+  unvalued: number;
+}
+
 /**
  * Daily LP additions (above the axis) against removals (mirrored below), so
  * both magnitudes share one USD scale and the gap between them is the net flow.
  */
-export function LpFlowChart({ data }: { data: MarketActivityResponse }) {
+export function LpFlowChart({ days }: { days: LpFlowDay[] }) {
   const reducedMotion = useReducedMotion();
-  const rows: Row[] = data.lpFlow.buckets.map((b) => ({
-    date: b.date,
-    adds: Number(b.addsUsd),
-    removes: -Number(b.removesUsd),
-    net: Number(b.netUsd),
-    addCount: b.addCount,
-    removeCount: b.removeCount,
-    unvalued: b.unpricedOrExcludedEvents,
-  }));
+  const rows: Row[] = days.map((b) => {
+    const adds = Number(b.addsUsd);
+    const removed = Number(b.removesUsd);
+    return {
+      date: b.date,
+      adds,
+      removes: -removed,
+      net: adds - removed,
+      addCount: b.addCount,
+      removeCount: b.removeCount,
+      unvalued: b.unvalued,
+    };
+  });
   const totals = rows.reduce(
     (t, r) => ({ adds: t.adds + r.adds, removes: t.removes - r.removes, unvalued: t.unvalued + r.unvalued }),
     { adds: 0, removes: 0, unvalued: 0 },

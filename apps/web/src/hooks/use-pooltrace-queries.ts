@@ -51,23 +51,48 @@ export function usePoolSnapshotsQuery(network: string, address: string) {
   });
 }
 
-export function usePoolEventsQuery(network: string, address: string, page = 1) {
+export function usePoolEventsQuery(network: string, address: string, page = 1, limit = 25) {
   return useQuery({
-    queryKey: ['pool-events', network, address, page],
-    queryFn: () => poolTraceApi.getPoolEvents(network, address, page),
+    queryKey: ['pool-events', network, address, page, limit],
+    queryFn: () => poolTraceApi.getPoolEvents(network, address, page, limit),
+    placeholderData: (previous) => previous,
   });
+}
+
+export function poolOhlcvKey(network: string, address: string, timeframe: OhlcvTimeframe, limit: number) {
+  return ['pool-ohlcv', network, address, timeframe, limit] as const;
 }
 
 export function usePoolOhlcvQuery(
   network: string,
   address: string,
-  timeframe: OhlcvTimeframe = 'day',
+  timeframe: OhlcvTimeframe,
+  limit: number,
   enabled = true,
 ) {
   return useQuery({
-    queryKey: ['pool-ohlcv', network, address, timeframe],
-    queryFn: () => poolTraceApi.getPoolOhlcv(network, address, timeframe),
+    queryKey: poolOhlcvKey(network, address, timeframe, limit),
+    queryFn: () => poolTraceApi.getPoolOhlcv(network, address, timeframe, limit),
     enabled,
+    // Keep the old range on screen while a new one loads, but never show one
+    // timeframe's candles under another timeframe's labels.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === timeframe ? previous : undefined,
+  });
+}
+
+export function useReserveDistributionQuery(network = 'solana') {
+  return useQuery({
+    queryKey: ['reserve-distribution', network],
+    queryFn: () => poolTraceApi.getReserveDistribution(network),
+  });
+}
+
+export function useVolumeTrendQuery(network = 'solana', days = 30) {
+  return useQuery({
+    queryKey: ['volume-trend', network, days],
+    queryFn: () => poolTraceApi.getVolumeTrend(network, days),
+    placeholderData: (previous) => previous,
   });
 }
 
@@ -89,5 +114,12 @@ export function useMethodologyQuery() {
   return useQuery({
     queryKey: ['methodology'],
     queryFn: () => poolTraceApi.getMethodology(),
+  });
+}
+
+export function useDataReadinessQuery(network = 'solana') {
+  return useQuery({
+    queryKey: ['data-readiness', network],
+    queryFn: () => poolTraceApi.getDataReadiness(network),
   });
 }

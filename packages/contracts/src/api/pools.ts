@@ -183,6 +183,17 @@ export const PoolEventsResponseSchema = z.object({
     /** Events whose stated USD failed a price check and were counted at a re-derived value. */
     repricedEvents: z.number().int().min(0),
   }),
+  /** Every event of the pool by UTC day (not just this page), oldest first; days without events are omitted. */
+  daily: z.array(
+    z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      addsUsd: z.string(),
+      removesUsd: z.string(),
+      addCount: z.number().int().min(0),
+      removeCount: z.number().int().min(0),
+      unvaluedEvents: z.number().int().min(0),
+    }),
+  ),
   data: z.array(LiquidityEventDtoSchema),
   pagination: PaginationMetaSchema,
   asOf: z.string().datetime(),

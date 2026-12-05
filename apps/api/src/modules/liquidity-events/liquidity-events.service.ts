@@ -42,7 +42,7 @@ export class LiquidityEventsService {
     const safePage = Math.max(1, page);
     const safeLimit = Math.min(Math.max(1, limit), 100);
 
-    const [total, rows, sums] = await Promise.all([
+    const [total, rows, sums, daily] = await Promise.all([
       this.prisma.liquidityEvent.count({ where: { poolId: pool.id } }),
       this.prisma.liquidityEvent.findMany({
         where: { poolId: pool.id },
@@ -60,6 +60,19 @@ export class LiquidityEventsService {
                COUNT(*) FILTER (WHERE price_check IN ('side_mismatch', 'off_daily_range') AND effective_usd IS NOT NULL) AS repriced
         FROM liquidity_events_priced
         WHERE pool_id = ${pool.id}::uuid`,
+      this.prisma.$queryRaw<
+        Array<{ day: string; adds: string | null; removes: string | null; add_count: bigint; remove_count: bigint; unvalued: bigint }>
+      >`
+        SELECT to_char(block_timestamp AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+               SUM(effective_usd) FILTER (WHERE kind = 'add')::text AS adds,
+               SUM(effective_usd) FILTER (WHERE kind = 'remove')::text AS removes,
+               COUNT(*) FILTER (WHERE kind = 'add') AS add_count,
+               COUNT(*) FILTER (WHERE kind = 'remove') AS remove_count,
+               COUNT(*) FILTER (WHERE effective_usd IS NULL) AS unvalued
+        FROM liquidity_events_priced
+        WHERE pool_id = ${pool.id}::uuid
+        GROUP BY 1
+        ORDER BY 1`,
     ]);
     const priced = rows.length
       ? await this.prisma.$queryRaw<Array<{ id: string; effective_usd: string | null; price_check: string }>>`
@@ -87,6 +100,14 @@ export class LiquidityEventsService {
         unvaluedEvents: Number(totals?.unvalued ?? 0),
         repricedEvents: Number(totals?.repriced ?? 0),
       },
+      daily: daily.map((d) => ({
+        date: d.day,
+        addsUsd: new HighPrecisionDecimal(d.adds ?? '0').toFixed(2),
+        removesUsd: new HighPrecisionDecimal(d.removes ?? '0').toFixed(2),
+        addCount: Number(d.add_count),
+        removeCount: Number(d.remove_count),
+        unvaluedEvents: Number(d.unvalued),
+      })),
       data: rows.map((row) => ({
         id: row.id,
         eventFingerprint: row.eventFingerprint,

@@ -10,7 +10,16 @@ import type {
   OverviewResponse,
   PoolActivityResponse,
 } from '@pooltrace/contracts';
-import { MarketActivityQuerySchema, type MarketActivityQuery } from '@pooltrace/contracts';
+import {
+  MarketActivityQuerySchema,
+  ReserveDistributionQuerySchema,
+  VolumeTrendQuerySchema,
+  type MarketActivityQuery,
+  type ReserveDistributionQuery,
+  type ReserveDistributionResponse,
+  type VolumeTrendQuery,
+  type VolumeTrendResponse,
+} from '@pooltrace/contracts';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import {
   DataReadinessQueryDtoSchema,
@@ -35,6 +44,7 @@ import { CoverageAnalyticsService } from '../services/coverage-analytics.service
 import { DexComparisonService } from '../services/dex-comparison.service';
 import { LiquidityFlowService } from '../services/liquidity-flow.service';
 import { MarketActivityService } from '../services/market-activity.service';
+import { MarketStructureService } from '../services/market-structure.service';
 import { OverviewService } from '../services/overview.service';
 import { PoolActivityService } from '../services/pool-activity.service';
 
@@ -50,6 +60,7 @@ export class AnalyticsController {
     @Inject(CoverageAnalyticsService) private readonly coverage: CoverageAnalyticsService,
     @Inject(AnalyticsScopeService) private readonly scope: AnalyticsScopeService,
     @Inject(MarketActivityService) private readonly marketActivity: MarketActivityService,
+    @Inject(MarketStructureService) private readonly marketStructure: MarketStructureService,
   ) {}
 
   @Get('overview')
@@ -68,6 +79,26 @@ export class AnalyticsController {
     @Query(new ZodValidationPipe(MarketActivityQuerySchema)) query: MarketActivityQuery,
   ): Promise<MarketActivityResponse> {
     return this.marketActivity.getMarketActivity(query);
+  }
+
+  @Get('analytics/reserve-distribution')
+  @ApiOperation({
+    summary: "Tracked pools by latest-snapshot reserve band and DEX, with median, concentration and the activity reserve floor",
+  })
+  async getReserveDistribution(
+    @Query(new ZodValidationPipe(ReserveDistributionQuerySchema)) query: ReserveDistributionQuery,
+  ): Promise<ReserveDistributionResponse> {
+    return this.marketStructure.getReserveDistribution(query);
+  }
+
+  @Get('analytics/volume-trend')
+  @ApiOperation({
+    summary: 'Daily traded volume from persisted OHLCV daily candles, by DEX, with the pool count behind each day',
+  })
+  async getVolumeTrend(
+    @Query(new ZodValidationPipe(VolumeTrendQuerySchema)) query: VolumeTrendQuery,
+  ): Promise<VolumeTrendResponse> {
+    return this.marketStructure.getVolumeTrend(query);
   }
 
   @Get('analytics/pool-activity')

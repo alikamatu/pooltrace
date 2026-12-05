@@ -29,7 +29,7 @@ export class MethodologyService {
     ]);
 
     return {
-      version: '1.0.0',
+      version: '1.1.0',
       attribution: {
         provider: 'CoinGecko',
         statement:
@@ -48,25 +48,45 @@ export class MethodologyService {
         {
           id: 'age-activity-rate',
           title: 'Age-Based Activity Rates (7d+ / 30d+)',
-          formula:
-            'active_pools_aged_>=_N / classifiable_pools_aged_>=_N * 100',
+          formula: 'active_pools_aged_>=_N / classifiable_pools_aged_>=_N * 100',
           notes:
-            'Cross-sectional activity rate among pools currently at least N days old; not a continuous survival probability.',
+            'Cross-sectional: of the tracked pools at least N days old now, the share that is active now. Not a survival probability: pools that died before discovery are not in the sample. Unclassifiable pools are left out of the denominator. Each rate carries a 95% Wilson score interval and its sample size; below 30 classifiable pools a rate is reported as an insufficient sample, not a finding.',
         },
         {
           id: 'lp-event-flow',
-          title: 'Liquidity Event Flow',
+          title: 'Liquidity Event Flow (price-checked)',
           formula:
-            'net_lp_event_flow_usd = SUM(volume_in_usd WHERE kind = add) - SUM(volume_in_usd WHERE kind = remove)',
+            'net_lp_event_flow_usd = SUM(effective_usd WHERE kind = add) - SUM(effective_usd WHERE kind = remove)',
           notes:
-            'Event-time USD flow measure across supported DEXs only. Not current TVL, historical TVL, or exact reserve delta.',
+            "Each LP event is valued at the moment it happened. The provider's stated USD is used unless it fails a price check: side_mismatch (PumpSwap deposits are proportional, so the two sides' USD values must be within 5x) or off_daily_range (the event's base price is outside 1/5 of the day's low to 5x the day's high). Failed events are re-derived from the quote side (2 x quote value) or the daily close when the quote token is SOL, USDC or USDT; otherwise, and when no USD is stated, they are excluded and counted, making totals lower bounds. Only pools whose event history is fully ingested count, and only PumpSwap and Meteora DAMM v2 have event coverage.",
+        },
+        {
+          id: 'flow-vs-tvl',
+          title: 'Event Flow Is Not TVL',
+          formula: 'reserve_change != net_lp_event_flow_usd',
+          notes:
+            'Reserve (TVL) also moves with token prices and trading fees and swaps, while LP flow counts only deposits and withdrawals valued at event time. A pool can show positive net flow and a falling reserve. PoolTrace never derives historical reserve from flow, and current reserve comes only from snapshots.',
         },
         {
           id: 'ohlcv-volume',
-          title: 'OHLCV Trading Activity',
-          formula: 'SUM(daily_ohlcv_volume_usd)',
+          title: 'Historical OHLCV',
+          formula: 'candle(pool, timeframe, candle_time) from CoinGecko OHLCV; trend = SUM(daily volume_usd) per UTC day',
           notes:
-            'Trading price and volume series only; never substituted for historical liquidity reserves.',
+            'Daily candles are synced from CoinGecko for a subset of pools and stored once per pool, timeframe and candle time; hourly and minute candles are fetched on demand and stored the same way. Days with no trades have no candle. Candles feed the price and volume charts and the volume trend, which covers only pools with stored candles and reports that count each day. They are never used as a substitute for historical reserve.',
+        },
+        {
+          id: 'reserve-distribution',
+          title: 'Reserve Distribution',
+          formula: "band(latest_snapshot.reserve_usd), median, top-10% share = SUM(top ceil(10%) reserves) / SUM(reserves)",
+          notes:
+            "Each tracked pool's reserve from its latest snapshot, the same figure the overview total sums, grouped into bands whose $5K edge matches the activity reserve floor.",
+        },
+        {
+          id: 'dex-comparison',
+          title: 'DEX Comparison',
+          formula: 'difference = rate_A - rate_B, 95% Newcombe hybrid-score interval',
+          notes:
+            'Every DEX is measured with the same rules. A difference is called only when both DEXs have at least 30 classifiable pools and the interval excludes zero; otherwise the result is no clear difference or insufficient data. Results describe the tracked sample, not each DEX as a whole.',
         },
       ],
       supportedDexes,
@@ -75,6 +95,8 @@ export class MethodologyService {
         'CoinGecko liquidity event history begins from May 2026 onwards; incomplete pre-coverage windows are excluded from fixed first-7d/first-30d LP flow calculations.',
         'Current reserve snapshots cannot retroactively reconstruct historical reserve at pool creation.',
         'Missing or null API fields are never coerced to zero.',
+        'Snapshot history is shallow (often one snapshot per pool), so activity is a point-in-time reading, not a trend.',
+        'Pool discovery covers selected creation windows, so the tracked sample is not every pool launched on Solana.',
       ],
       refreshCadenceMinutes: {
         poolDiscovery: this.configService.get(

@@ -209,7 +209,9 @@ export function OverviewView() {
               description="Flows appear once liquidity-event sync completes for supported DEXs."
             />
           ) : (
-            <LpFlowChart data={market} />
+            <LpFlowChart
+              days={market.lpFlow.buckets.map((b) => ({ ...b, unvalued: b.unpricedOrExcludedEvents }))}
+            />
           )}
         </Panel>
       </div>

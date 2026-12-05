@@ -1,5 +1,6 @@
 import {
   CohortAnalyticsResponseSchema,
+  DataReadinessResponseSchema,
   DexComparisonResponseSchema,
   DexListResponseSchema,
   MarketActivityResponseSchema,
@@ -10,6 +11,8 @@ import {
   PoolListResponseSchema,
   PoolOhlcvResponseSchema,
   PoolSnapshotsResponseSchema,
+  ReserveDistributionResponseSchema,
+  VolumeTrendResponseSchema,
   SyncStatusResponseSchema,
   type CohortQuery,
   type OhlcvTimeframe,
@@ -136,11 +139,20 @@ export const poolTraceApi = {
     network: string,
     address: string,
     timeframe: OhlcvTimeframe = 'day',
+    limit?: number,
     refresh = false,
   ) =>
-    apiGet(PoolOhlcvResponseSchema, `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/ohlcv`,
-      refresh ? { timeframe, refresh: 'true' } : { timeframe },
-    ),
+    apiGet(PoolOhlcvResponseSchema, `/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/ohlcv`, {
+      timeframe,
+      limit,
+      refresh: refresh ? 'true' : undefined,
+    }),
+
+  getReserveDistribution: (network = 'solana') =>
+    apiGet(ReserveDistributionResponseSchema, '/analytics/reserve-distribution', { network }),
+
+  getVolumeTrend: (network = 'solana', days = 30) =>
+    apiGet(VolumeTrendResponseSchema, '/analytics/volume-trend', { network, days }),
 
   getCohorts: (query: Partial<CohortQuery>) =>
     apiGet(CohortAnalyticsResponseSchema, '/analytics/cohorts', {
@@ -151,6 +163,9 @@ export const poolTraceApi = {
 
   getDexComparison: (network = 'solana') =>
     apiGet(DexComparisonResponseSchema, '/analytics/dex-comparison', { network }),
+
+  getDataReadiness: (network = 'solana') =>
+    apiGet(DataReadinessResponseSchema, '/analytics/data-readiness', { network }),
 
   getMethodology: () => apiGet(MethodologyResponseSchema, '/methodology'),
 

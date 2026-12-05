@@ -94,7 +94,21 @@ export function DexActivityComparison({
   );
 }
 
-function RateBar({ rate, low, high, color }: { rate: number | null; low: number | null; high: number | null; color: string }) {
+export function RateBar({
+  rate,
+  low,
+  high,
+  color,
+  scaleMax = 100,
+}: {
+  rate: number | null;
+  low: number | null;
+  high: number | null;
+  color: string;
+  /** Percent at the right edge of the track. */
+  scaleMax?: number;
+}) {
+  const pos = (v: number) => Math.min(100, (v / scaleMax) * 100);
   return (
     <div
       className="relative h-3 flex-1 rounded-sm bg-surface"
@@ -102,12 +116,12 @@ function RateBar({ rate, low, high, color }: { rate: number | null; low: number 
       aria-label={rate === null ? 'No rate' : `Activity rate ${formatPercent(rate)}${low !== null && high !== null ? `, 95% interval ${formatPercent(low)} to ${formatPercent(high)}` : ''}`}
     >
       {rate !== null ? (
-        <div className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${Math.min(100, rate)}%`, background: color }} />
+        <div className="absolute inset-y-0 left-0 rounded-sm" style={{ width: `${pos(rate)}%`, background: color }} />
       ) : null}
       {low !== null && high !== null ? (
         <div
           className="absolute top-1/2 h-px -translate-y-1/2 bg-ink"
-          style={{ left: `${low}%`, width: `${Math.max(0, high - low)}%` }}
+          style={{ left: `${pos(low)}%`, width: `${Math.max(0, pos(high) - pos(low))}%` }}
           aria-hidden
         >
           <span className="absolute -top-1 left-0 h-[9px] w-px bg-ink" />

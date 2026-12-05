@@ -116,6 +116,14 @@ export interface LiquidityEventFlowRow {
   lastEventAt: Date;
 }
 
+export interface CandleVolumeDayRow {
+  dexId: string;
+  /** UTC calendar day, YYYY-MM-DD. */
+  day: string;
+  volumeUsd: string;
+  pools: number;
+}
+
 export interface PoolCreationDayRow {
   dexId: string;
   /** UTC calendar day, YYYY-MM-DD. */
@@ -459,6 +467,40 @@ export class AnalyticsRepository {
       GROUP BY 1, 2
       ORDER BY 2, 1`;
     return rows.map((r) => ({ dexId: r.dex_id, day: r.day, pools: toNumber(r.pools) }));
+  }
+
+  /** Daily-candle volume per DEX and UTC day in [since, asOf], with the number of pools behind each sum. */
+  async findDailyCandleVolumeByDexDay(scope: AnalyticsScope, since: Date): Promise<CandleVolumeDayRow[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ dex_id: string; day: string; usd: string; pools: bigint }>>`
+      SELECT p.dex_id, to_char(c.candle_time AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+             SUM(c.volume_usd)::text AS usd, COUNT(DISTINCT c.pool_id) AS pools
+      FROM pool_ohlcv_candles c
+      JOIN pools p ON p.id = c.pool_id
+      WHERE p.network_id = ${scope.network}
+        AND c.timeframe = 'day'
+        AND c.candle_time >= ${since}
+        AND c.candle_time <= ${scope.asOf}
+        AND COALESCE(p.pool_created_at, p.first_seen_at) <= ${scope.asOf}
+        ${this.dexFilter(scope)}
+      GROUP BY 1, 2
+      ORDER BY 2, 1`;
+    return rows.map((r) => ({ dexId: r.dex_id, day: r.day, volumeUsd: r.usd, pools: toNumber(r.pools) }));
+  }
+
+  /** Pools with at least one daily candle in [since, asOf], per DEX. */
+  async countPoolsWithDailyCandles(scope: AnalyticsScope, since: Date): Promise<Map<string, number>> {
+    const rows = await this.prisma.$queryRaw<Array<{ dex_id: string; pools: bigint }>>`
+      SELECT p.dex_id, COUNT(DISTINCT c.pool_id) AS pools
+      FROM pool_ohlcv_candles c
+      JOIN pools p ON p.id = c.pool_id
+      WHERE p.network_id = ${scope.network}
+        AND c.timeframe = 'day'
+        AND c.candle_time >= ${since}
+        AND c.candle_time <= ${scope.asOf}
+        AND COALESCE(p.pool_created_at, p.first_seen_at) <= ${scope.asOf}
+        ${this.dexFilter(scope)}
+      GROUP BY 1`;
+    return new Map(rows.map((r) => [r.dex_id, toNumber(r.pools)]));
   }
 
   /** Tracked pools (existing at asOf) with no known creation time. */

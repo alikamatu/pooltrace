@@ -1,198 +1,247 @@
 'use client';
 
-import type { CohortAnalyticsResponse, DexComparisonItem } from '@pooltrace/contracts';
-import { DexActivityChart, DexFlowChart } from '../charts/comparison-charts';
-import { KpiCard } from '../dashboard/kpi-card';
+import { useState } from 'react';
 import {
   useCohortsQuery,
+  useDataReadinessQuery,
   useDexComparisonQuery,
+  useMarketActivityQuery,
+  useReserveDistributionQuery,
+  useVolumeTrendQuery,
 } from '../../hooks/use-pooltrace-queries';
 import { errorMessage } from '../../lib/errors';
-import {
-  formatCount,
-  formatPercent,
-  formatUsd,
-  formatUtcTimestamp,
-} from '../../lib/formatters';
-import {
-  EmptyState,
-  ErrorNotice,
-  KpiSkeleton,
-  Panel,
-  TableSkeleton,
-} from '../ui/data-state';
+import { formatCount, formatUtcDay, formatUtcTimestamp } from '../../lib/formatters';
+import { dexSeries } from '../charts/dex-series';
+import { LpFlowChart } from '../charts/lp-flow-chart';
+import { PoolCreationChart } from '../charts/pool-creation-chart';
+import { ChartNote } from '../ui/chart-note';
+import { ChartSkeleton, EmptyState, ErrorNotice, Panel, TableSkeleton } from '../ui/data-state';
 import { PageHeader } from '../ui/page-header';
+import { Segmented } from '../ui/segmented';
+import { ActivityRateChart } from './activity-rate-chart';
+import { CohortOverview } from './cohort-overview';
+import { CoverageSummary } from './coverage-summary';
+import { DexComparison } from './dex-comparison';
+import { ReserveDistributionChart } from './reserve-distribution-chart';
+import { VolumeTrendChart } from './volume-trend-chart';
 
-function cohortHint(
-  data: CohortAnalyticsResponse | undefined,
-  failed: boolean,
-): string {
-  if (failed || !data) {
-    return '—';
-  }
-  if (data.classifiablePools === 0) {
-    return 'No classifiable pools in this cohort';
-  }
-  return `${formatCount(data.activePools)} active / ${formatCount(data.classifiablePools)} classifiable · ${formatCount(data.unclassifiablePools)} unclassifiable`;
-}
+const RANGES = [
+  { value: '30', label: '30D' },
+  { value: '90', label: '90D' },
+  { value: '180', label: '180D' },
+] as const;
+type Range = (typeof RANGES)[number]['value'];
 
+/**
+ * Research view of the tracked sample: activity rates by age, trends over
+ * time, reserve structure and the DEX comparison. Every figure comes from
+ * the API; this page only lays it out and says how far to trust it.
+ */
 export function AnalyticsView() {
+  const [range, setRange] = useState<Range>('30');
+  const days = Number(range);
   const cohort7d = useCohortsQuery({ age: '7d', network: 'solana' });
   const cohort30d = useCohortsQuery({ age: '30d', network: 'solana' });
-  const dexComparison = useDexComparisonQuery('solana');
-  const cohortsLoading = cohort7d.isLoading || cohort30d.isLoading;
-  const cohortsFailed = cohort7d.isError || cohort30d.isError;
+  const cohort7to30 = useCohortsQuery({ age: '7to30d', network: 'solana' });
+  const comparison = useDexComparisonQuery('solana');
+  const market = useMarketActivityQuery('solana', days);
+  const volume = useVolumeTrendQuery('solana', days);
+  const reserves = useReserveDistributionQuery('solana');
+  const readiness = useDataReadinessQuery('solana');
+
+  const dexList = reserves.data?.dexes ?? volume.data?.dexes ?? market.data?.dexes ?? [];
+  const series = dexSeries(dexList);
+  const dexNames = new Map(
+    (comparison.data?.dexes ?? []).map((d) => [d.dexId, d.dexName] as const).concat(dexList.map((d) => [d.dexId, d.dexName] as const)),
+  );
+  const cohortQueries = [cohort7d, cohort30d, cohort7to30];
+  const cohortError = cohortQueries.find((q) => q.isError)?.error;
+  const m = market.data;
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Analytics"
-        description="Age cohorts, then PumpSwap against Meteora DAMM v2 on the same rules."
+        description="How the Solana pools PoolTrace tracks behave by age, over time and by DEX. Every rate sits beside its sample size, and every chart says what it cannot prove."
         meta={
-          dexComparison.data ? (
-            <span className="font-mono text-[12px] tabular-nums">
-              As of {formatUtcTimestamp(dexComparison.data.asOf)}
-            </span>
+          comparison.data ? (
+            <span className="font-mono text-[12px] tabular-nums">As of {formatUtcTimestamp(comparison.data.asOf)}</span>
           ) : null
         }
       />
 
-      {cohortsFailed ? (
-        <ErrorNotice
-          title="Unable to load cohort analytics"
-          detail={errorMessage(cohort7d.error ?? cohort30d.error, 'API error')}
-          onRetry={() => {
-            void cohort7d.refetch();
-            void cohort30d.refetch();
-          }}
+      <section aria-labelledby="rates-heading" className="space-y-3">
+        <h2 id="rates-heading" className="text-[15px] font-medium text-ink">
+          Activity rates by pool age
+        </h2>
+        <CohortOverview
+          cohorts={[
+            { label: '7d+ activity rate', description: '7 days or more', data: cohort7d.data },
+            { label: '30d+ activity rate', description: '30 days or more', data: cohort30d.data },
+          ]}
+          loading={cohort7d.isLoading || cohort30d.isLoading}
+          error={cohortError ? errorMessage(cohortError, 'API error') : null}
+          onRetry={() => cohortQueries.forEach((q) => void q.refetch())}
         />
-      ) : null}
+        <Panel
+          title="Activity rate by cohort and DEX"
+          description="Active pools as a share of classifiable pools in each age range. The 7–30d row separates young survivors from the 30d+ group."
+        >
+          {cohortQueries.some((q) => q.isLoading) ? (
+            <TableSkeleton rows={6} />
+          ) : (
+            <ActivityRateChart
+              groups={[
+                { label: '7d+', data: cohort7d.data },
+                { label: '7–30d', data: cohort7to30.data },
+                { label: '30d+', data: cohort30d.data },
+              ]}
+              series={series}
+              dexNames={dexNames}
+            />
+          )}
+        </Panel>
+      </section>
 
-      {cohortsLoading ? (
-        <KpiSkeleton count={2} />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <KpiCard
-            label="7d+ cohort activity rate"
-            value={
-              cohort7d.isError ? '—' : formatPercent(cohort7d.data?.activityRate)
-            }
-            hint={cohortHint(cohort7d.data, cohort7d.isError)}
-          />
-          <KpiCard
-            label="30d+ cohort activity rate"
-            tone={cohort30d.data?.activityRate != null ? 'accent' : 'default'}
-            value={
-              cohort30d.isError ? '—' : formatPercent(cohort30d.data?.activityRate)
-            }
-            hint={cohortHint(cohort30d.data, cohort30d.isError)}
-          />
+      <section aria-labelledby="trends-heading" className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="trends-heading" className="text-[15px] font-medium text-ink">
+              Trends over time
+            </h2>
+            <p className="mt-0.5 text-[12px] text-muted">
+              {m ? `${formatUtcDay(m.windowStart)} – ${formatUtcDay(m.windowEnd)} · daily, UTC` : 'Daily, UTC'}
+            </p>
+          </div>
+          <Segmented label="Trend range" value={range} options={RANGES} onChange={setRange} />
         </div>
-      )}
 
-      {cohort7d.data?.caveat ? (
-        <p className="max-w-3xl text-[12px] leading-5 text-muted">{cohort7d.data.caveat}</p>
-      ) : null}
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Panel title="Pool creation" description="Tracked pools by the day they were created, per DEX.">
+            {market.isLoading ? (
+              <ChartSkeleton />
+            ) : market.isError ? (
+              <ErrorNotice title="Unable to load pool creation" detail={errorMessage(market.error, 'API error')} onRetry={() => void market.refetch()} />
+            ) : !m || m.poolCreation.poolsInWindow === 0 ? (
+              <EmptyState compact title="No pools created in this range" description="Try a longer range." />
+            ) : (
+              <>
+                <PoolCreationChart data={m} series={series} />
+                <ChartNote
+                  shows="When the pools in PoolTrace's sample launched, and on which DEX."
+                  doesNotShow="Network-wide launch counts. Discovery covers selected windows, so a quiet day can mean no discovery run rather than no launches."
+                  confidence={`${formatCount(m.poolCreation.poolsInWindow)} pools in range${
+                    m.poolCreation.poolsWithUnknownCreation > 0
+                      ? `; ${formatCount(m.poolCreation.poolsWithUnknownCreation)} with no known creation time are left out`
+                      : ''
+                  }.`}
+                />
+              </>
+            )}
+          </Panel>
 
-      <DexActivityChart
-        dexes={dexComparison.data?.dexes}
-        loading={dexComparison.isLoading}
-        failed={dexComparison.isError}
-      />
-      <DexFlowChart
-        dexes={dexComparison.data?.dexes}
-        loading={dexComparison.isLoading}
-        failed={dexComparison.isError}
-      />
+          <Panel
+            title="Liquidity added vs removed"
+            description="Daily LP deposits above the line, withdrawals below, at price-checked USD."
+          >
+            {market.isLoading ? (
+              <ChartSkeleton />
+            ) : market.isError ? (
+              <ErrorNotice title="Unable to load LP flow" detail={errorMessage(market.error, 'API error')} onRetry={() => void market.refetch()} />
+            ) : !m || m.lpFlow.coveredPools === 0 ? (
+              <EmptyState
+                compact
+                title="No pools with complete LP-event history"
+                description="Flows appear once liquidity-event sync completes for supported DEXs."
+              />
+            ) : (
+              <>
+                <LpFlowChart days={m.lpFlow.buckets.map((b) => ({ ...b, unvalued: b.unpricedOrExcludedEvents }))} />
+                <ChartNote
+                  shows="Whether liquidity providers were putting money into tracked pools or taking it out, day by day."
+                  doesNotShow="TVL or reserve change: reserves also move with prices and trading. Only PumpSwap and Meteora DAMM v2 have event coverage."
+                  confidence={`${formatCount(m.lpFlow.coveredPools)} pools with complete event history${
+                    m.lpFlow.uncoveredPools > 0 ? `; ${formatCount(m.lpFlow.uncoveredPools)} not yet covered are left out` : ''
+                  }.`}
+                />
+              </>
+            )}
+          </Panel>
+        </div>
 
-      <Panel
-        title="DEX comparison"
-        description="Sample sizes sit beside the rates so a small cohort cannot look like a market."
-        bleed
-      >
-        {dexComparison.isLoading ? (
-          <TableSkeleton />
-        ) : dexComparison.isError ? (
-          <div className="p-4">
+        <Panel title="Trading volume" description="Daily USD volume from stored OHLCV candles, per DEX.">
+          {volume.isLoading ? (
+            <ChartSkeleton />
+          ) : volume.isError ? (
+            <ErrorNotice title="Unable to load volume trend" detail={errorMessage(volume.error, 'API error')} onRetry={() => void volume.refetch()} />
+          ) : !volume.data || volume.data.poolsWithDailyCandles === 0 ? (
+            <EmptyState
+              compact
+              title="No daily candles in this range"
+              description="Volume trends need stored OHLCV candles. Too few pools have them yet to draw a trend."
+            />
+          ) : (
+            <VolumeTrendChart data={volume.data} series={series} />
+          )}
+        </Panel>
+      </section>
+
+      <section aria-labelledby="structure-heading" className="space-y-3">
+        <h2 id="structure-heading" className="text-[15px] font-medium text-ink">
+          Market structure
+        </h2>
+        <Panel title="Reserve distribution" description="Tracked pools by current reserve, per DEX.">
+          {reserves.isLoading ? (
+            <ChartSkeleton />
+          ) : reserves.isError ? (
+            <ErrorNotice
+              title="Unable to load reserve distribution"
+              detail={errorMessage(reserves.error, 'API error')}
+              onRetry={() => void reserves.refetch()}
+            />
+          ) : !reserves.data || reserves.data.poolsWithReserve === 0 ? (
+            <EmptyState compact title="No reserves observed yet" description="Reserves appear after the snapshot job runs." />
+          ) : (
+            <ReserveDistributionChart data={reserves.data} series={series} />
+          )}
+        </Panel>
+
+        <Panel
+          title="DEX comparison"
+          description="Every DEX measured with the same rules, with the sample behind each figure and a test of whether gaps are real."
+        >
+          {comparison.isLoading ? (
+            <TableSkeleton rows={6} />
+          ) : comparison.isError ? (
             <ErrorNotice
               title="Unable to load DEX comparison"
-              detail={errorMessage(dexComparison.error, 'API error')}
-              onRetry={() => void dexComparison.refetch()}
+              detail={errorMessage(comparison.error, 'API error')}
+              onRetry={() => void comparison.refetch()}
             />
-          </div>
-        ) : !dexComparison.data || dexComparison.data.dexes.length === 0 ? (
-          <EmptyState
-            title="No DEX datasets synced"
-            description="Run DEX registry sync and pool discovery to compare PumpSwap and Meteora DAMM v2."
+          ) : !comparison.data || comparison.data.dexes.length === 0 ? (
+            <EmptyState compact title="No DEXs to compare yet" description="Comparisons appear after pool discovery persists classifiable pools." />
+          ) : (
+            <DexComparison data={comparison.data} series={series} />
+          )}
+        </Panel>
+      </section>
+
+      <Panel
+        title="Data coverage"
+        description="What the analytics above rest on, and the warnings the API raises about the current dataset."
+      >
+        {readiness.isLoading ? (
+          <TableSkeleton rows={4} />
+        ) : readiness.isError || !readiness.data ? (
+          <ErrorNotice
+            title="Unable to load data coverage"
+            detail={errorMessage(readiness.error, 'API error')}
+            onRetry={() => void readiness.refetch()}
           />
         ) : (
-          <DexTable dexes={dexComparison.data.dexes} />
+          <CoverageSummary data={readiness.data} dexNames={dexNames} />
         )}
       </Panel>
-
-      {dexComparison.data?.coverageNote ? (
-        <p className="max-w-3xl text-[12px] leading-5 text-muted">
-          {dexComparison.data.coverageNote}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function DexTable({ dexes }: { dexes: DexComparisonItem[] }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[980px] border-collapse text-left text-[13px]">
-        <thead>
-          <tr className="border-b border-border text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
-            <th className="h-9 px-4 font-medium">DEX</th>
-            <th className="h-9 px-3 font-medium">LP events</th>
-            <th className="h-9 px-3 text-right font-medium">Pools</th>
-            <th className="h-9 px-3 text-right font-medium">Classifiable</th>
-            <th className="h-9 px-3 text-right font-medium">Active</th>
-            <th className="h-9 px-3 text-right font-medium">Activity rate</th>
-            <th className="h-9 px-3 text-right font-medium">Median reserve</th>
-            <th className="h-9 px-3 text-right font-medium">Median 24h vol</th>
-            <th className="h-9 pr-4 pl-3 text-right font-medium">Net LP flow</th>
-          </tr>
-        </thead>
-        <tbody>
-          {dexes.map((item) => {
-            const net = item.netLpEventFlowUsd === null ? null : Number(item.netLpEventFlowUsd);
-            const netClass =
-              net !== null && Number.isFinite(net) && net < 0 ? 'text-danger' : 'text-ink';
-            return (
-              <tr key={item.dexId} className="border-b border-border last:border-0 hover:bg-surface">
-                <td className="h-10 px-4 font-medium text-ink">{item.dexName}</td>
-                <td className="h-10 px-3 text-[12px] text-muted">
-                  {item.supportsLiquidityEvents ? 'Covered' : 'Not covered'}
-                </td>
-                <td className="h-10 px-3 text-right font-mono tabular-nums text-ink">
-                  {formatCount(item.totalPools)}
-                </td>
-                <td className="h-10 px-3 text-right font-mono tabular-nums text-ink">
-                  {formatCount(item.classifiablePools)}
-                </td>
-                <td className="h-10 px-3 text-right font-mono tabular-nums text-ink">
-                  {formatCount(item.activePools)}
-                </td>
-                <td className="h-10 px-3 text-right font-mono tabular-nums text-ink">
-                  {formatPercent(item.activityRate)}
-                </td>
-                <td className="h-10 px-3 text-right font-mono tabular-nums text-ink">
-                  {formatUsd(item.medianReserveUsd)}
-                </td>
-                <td className="h-10 px-3 text-right font-mono tabular-nums text-ink">
-                  {formatUsd(item.medianVolume24hUsd)}
-                </td>
-                <td className={`h-10 pr-4 pl-3 text-right font-mono tabular-nums ${netClass}`}>
-                  {formatUsd(item.netLpEventFlowUsd)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
     </div>
   );
 }

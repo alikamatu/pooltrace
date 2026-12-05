@@ -189,6 +189,11 @@ describe('Analytics golden dataset (live PostgreSQL)', () => {
     const suspect = r.data.find((e) => e.volumeInUsd === '1000100')!;
     expect(suspect).toMatchObject({ priceCheck: 'side_mismatch', effectiveUsd: '200' });
     expect(r.totals).toMatchObject({ grossRemovalsUsd: '200.00', repricedEvents: 1, unvaluedEvents: 0 });
+    // The daily series covers every event and sums to the totals.
+    const cents = (v: string) => Math.round(Number(v) * 100);
+    expect(r.daily.reduce((n, d) => n + cents(d.removesUsd), 0)).toBe(cents(r.totals.grossRemovalsUsd));
+    expect(r.daily.reduce((n, d) => n + cents(d.addsUsd), 0)).toBe(cents(r.totals.grossAddsUsd));
+    expect(r.daily.reduce((n, d) => n + d.addCount + d.removeCount, 0)).toBe(r.totals.eventCount);
   });
 
   it('returns zero-filled market activity for a network with no pools', async () => {

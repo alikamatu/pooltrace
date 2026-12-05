@@ -8,6 +8,7 @@ import { CoverageAnalyticsService } from './services/coverage-analytics.service'
 import { DexComparisonService } from './services/dex-comparison.service';
 import { LiquidityFlowService } from './services/liquidity-flow.service';
 import { MarketActivityService } from './services/market-activity.service';
+import { MarketStructureService } from './services/market-structure.service';
 import { OverviewService } from './services/overview.service';
 import { PoolActivityService } from './services/pool-activity.service';
 
@@ -34,6 +35,7 @@ import { PoolActivityService } from './services/pool-activity.service';
     CoverageAnalyticsService,
     OverviewService,
     MarketActivityService,
+    MarketStructureService,
   ],
   exports: [
     PoolActivityService,
