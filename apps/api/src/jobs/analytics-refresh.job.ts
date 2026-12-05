@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { AnalyticsService } from '../modules/analytics/analytics.service';
+import { OverviewService } from '../modules/analytics/services/overview.service';
 import { SyncTrackingService } from '../modules/sync/sync-tracking.service';
 
 @Injectable()
@@ -8,8 +8,8 @@ export class AnalyticsRefreshJob {
   private readonly logger = new Logger(AnalyticsRefreshJob.name);
 
   constructor(
-    @Inject(AnalyticsService)
-    private readonly analyticsService: AnalyticsService,
+    @Inject(OverviewService)
+    private readonly overviewService: OverviewService,
     @Inject(SyncTrackingService)
     private readonly syncTrackingService: SyncTrackingService,
   ) {}
@@ -21,7 +21,7 @@ export class AnalyticsRefreshJob {
     );
 
     try {
-      const overview = await this.analyticsService.getOverview('solana');
+      const overview = await this.overviewService.getOverview({ network: 'solana' });
       await this.syncTrackingService.finishRun(handle, {
         status: 'succeeded',
         resultKind: overview.trackedPools > 0 ? 'populated' : 'empty',

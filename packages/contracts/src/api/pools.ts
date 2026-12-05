@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { PaginationMetaSchema } from './pagination';
 
-export const PoolActivityStatusSchema = z.enum([
-  'active',
-  'inactive',
-  'unclassifiable',
-]);
+import {
+  PoolActivityDetailSchema,
+  PoolActivityStatusSchema,
+} from '../analytics/activity';
+import { PoolAnalyticsSummarySchema } from '../analytics/pool-summary';
 
-export type PoolActivityStatus = z.infer<typeof PoolActivityStatusSchema>;
+export { PoolActivityStatusSchema };
+export type { PoolActivityStatus } from '../analytics/activity';
 
 export const PoolSortFieldSchema = z.enum([
   'createdAt',
@@ -84,6 +85,8 @@ export const PoolSummaryDtoSchema = z.object({
   latestSnapshot: PoolSnapshotDtoSchema.nullable(),
   transactions24h: z.number().int().nullable(),
   activityStatus: PoolActivityStatusSchema,
+  /** Why the pool has this status, and which snapshot decided it. */
+  activity: PoolActivityDetailSchema,
 });
 
 export type PoolSummaryDto = z.infer<typeof PoolSummaryDtoSchema>;
@@ -113,6 +116,8 @@ export type PoolHistoricalCountsDto = z.infer<typeof PoolHistoricalCountsSchema>
 export const PoolDetailDtoSchema = PoolSummaryDtoSchema.extend({
   composition: PoolCompositionSchema.nullable(),
   counts: PoolHistoricalCountsSchema,
+  /** Cohort membership, snapshot freshness, LP flow windows and data coverage. */
+  analytics: PoolAnalyticsSummarySchema,
   asOf: z.string().datetime(),
 });
 

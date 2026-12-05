@@ -1,0 +1,3508 @@
+{
+  "poolActivity": {
+    "network": "solana_golden_fixture",
+    "dex": null,
+    "thresholds": {
+      "reserveUsd": 5000,
+      "volume24hUsd": 1000,
+      "transactions24h": 10
+    },
+    "thresholdsSource": "request",
+    "snapshotMaxAgeMinutes": 1440,
+    "summary": {
+      "totalPools": 8,
+      "active": 4,
+      "inactive": 2,
+      "unclassifiable": 2,
+      "unclassifiableByReason": {
+        "no_snapshot": 1,
+        "snapshot_expired": 1,
+        "missing_inputs": 0,
+        "invalid_inputs": 0
+      },
+      "inactiveByFailedCriterion": {
+        "reserveUsd": 1,
+        "volume24hUsd": 0,
+        "transactions24h": 1
+      },
+      "activityRate": 66.67
+    },
+    "pools": [
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM1Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "name": "M1",
+        "poolCreatedAt": "2026-10-21T00:00:00.000Z",
+        "ageDays": 45,
+        "status": "active",
+        "reason": null,
+        "failedCriteria": [],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-04T23:30:00.000Z",
+        "snapshotAgeMinutes": 30,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": "20000",
+          "volume24hUsd": "3000",
+          "transactions24h": 40
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM2Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "name": "M2",
+        "poolCreatedAt": "2026-11-25T00:00:00.000Z",
+        "ageDays": 10,
+        "status": "inactive",
+        "reason": null,
+        "failedCriteria": [
+          "transactions24h"
+        ],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-04T19:00:00.000Z",
+        "snapshotAgeMinutes": 300,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": "9000",
+          "volume24hUsd": "2000",
+          "transactions24h": 5
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM3Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "name": "M3",
+        "poolCreatedAt": null,
+        "ageDays": null,
+        "status": "active",
+        "reason": null,
+        "failedCriteria": [],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-04T23:30:00.000Z",
+        "snapshotAgeMinutes": 30,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": "6000",
+          "volume24hUsd": "1500",
+          "transactions24h": 12
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP1Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P1",
+        "poolCreatedAt": "2026-10-26T00:00:00.000Z",
+        "ageDays": 40,
+        "status": "active",
+        "reason": null,
+        "failedCriteria": [],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-04T23:30:00.000Z",
+        "snapshotAgeMinutes": 30,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": "10000",
+          "volume24hUsd": "2000",
+          "transactions24h": 15
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP2Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P2",
+        "poolCreatedAt": "2026-11-05T00:00:00.000Z",
+        "ageDays": 30,
+        "status": "inactive",
+        "reason": null,
+        "failedCriteria": [
+          "reserveUsd"
+        ],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-04T23:00:00.000Z",
+        "snapshotAgeMinutes": 60,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": "4999.99999999999999999",
+          "volume24hUsd": "5000",
+          "transactions24h": 50
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP3Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P3",
+        "poolCreatedAt": "2026-11-05T00:01:00.000Z",
+        "ageDays": 30,
+        "status": "unclassifiable",
+        "reason": "snapshot_expired",
+        "failedCriteria": [],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-03T23:00:00.000Z",
+        "snapshotAgeMinutes": 1500,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": null,
+          "volume24hUsd": null,
+          "transactions24h": null
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP4Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P4",
+        "poolCreatedAt": "2026-11-27T00:00:00.000Z",
+        "ageDays": 8,
+        "status": "active",
+        "reason": null,
+        "failedCriteria": [],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": "2026-12-04T19:00:00.000Z",
+        "snapshotAgeMinutes": 300,
+        "usedEarlierSnapshot": true,
+        "inputs": {
+          "reserveUsd": "7000",
+          "volume24hUsd": "1500",
+          "transactions24h": 10
+        }
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP5Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P5",
+        "poolCreatedAt": "2026-12-03T00:00:00.000Z",
+        "ageDays": 2,
+        "status": "unclassifiable",
+        "reason": "no_snapshot",
+        "failedCriteria": [],
+        "missingInputs": [],
+        "invalidInputs": [],
+        "snapshotObservedAt": null,
+        "snapshotAgeMinutes": null,
+        "usedEarlierSnapshot": false,
+        "inputs": {
+          "reserveUsd": null,
+          "volume24hUsd": null,
+          "transactions24h": null
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 200,
+      "total": 8,
+      "totalPages": 1
+    },
+    "asOf": "2026-12-05T00:00:00.000Z"
+  },
+  "cohorts": {
+    "network": "solana_golden_fixture",
+    "thresholds": {
+      "reserveUsd": 5000,
+      "volume24hUsd": 1000,
+      "transactions24h": 10
+    },
+    "thresholdsSource": "request",
+    "snapshotMaxAgeMinutes": 1440,
+    "minSampleSize": 30,
+    "dexIds": [
+      "meteora-damm-v2",
+      "pumpswap"
+    ],
+    "eligibility": [
+      {
+        "dexId": null,
+        "totalPools": 8,
+        "unknownAge": 1,
+        "youngerThan7d": 1,
+        "in7to30d": 3,
+        "in30dPlus": 3
+      },
+      {
+        "dexId": "meteora-damm-v2",
+        "totalPools": 3,
+        "unknownAge": 1,
+        "youngerThan7d": 0,
+        "in7to30d": 1,
+        "in30dPlus": 1
+      },
+      {
+        "dexId": "pumpswap",
+        "totalPools": 5,
+        "unknownAge": 0,
+        "youngerThan7d": 1,
+        "in7to30d": 2,
+        "in30dPlus": 2
+      }
+    ],
+    "cells": [
+      {
+        "cohort": "7dPlus",
+        "dexId": null,
+        "minAgeDays": 7,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 7,
+        "eligiblePools": 6,
+        "classifiablePools": 5,
+        "activePools": 3,
+        "inactivePools": 2,
+        "unclassifiablePools": 1,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 1,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 60,
+        "activityRateCi95": {
+          "lowPct": 23.07,
+          "highPct": 88.24,
+          "confidence": 0.95
+        },
+        "sampleSize": 5,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 8,
+          "max": 45,
+          "median": 30
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-21T00:00:00.000Z",
+          "latest": "2026-11-27T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 60,
+        "usedEarlierSnapshot": 1,
+        "coverage": {
+          "classifiableShare": 0.8333,
+          "lpEventsSyncedPools": 5,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7dPlus: rate rests on 5 classifiable pools (< 30); 95% CI 23.07–88.24%. Indicative only."
+          },
+          {
+            "code": "LOW_CLASSIFIABLE_SHARE",
+            "severity": "warning",
+            "message": "7dPlus: only 83.3% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+          },
+          {
+            "code": "USED_EARLIER_SNAPSHOTS",
+            "severity": "info",
+            "message": "7dPlus: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+          }
+        ]
+      },
+      {
+        "cohort": "7dPlus",
+        "dexId": "meteora-damm-v2",
+        "minAgeDays": 7,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 2,
+        "eligiblePools": 2,
+        "classifiablePools": 2,
+        "activePools": 1,
+        "inactivePools": 1,
+        "unclassifiablePools": 0,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 0,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 50,
+        "activityRateCi95": {
+          "lowPct": 9.45,
+          "highPct": 90.55,
+          "confidence": 0.95
+        },
+        "sampleSize": 2,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 10,
+          "max": 45,
+          "median": 27.5
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-21T00:00:00.000Z",
+          "latest": "2026-11-25T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 165,
+        "usedEarlierSnapshot": 0,
+        "coverage": {
+          "classifiableShare": 1,
+          "lpEventsSyncedPools": 2,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7dPlus · meteora-damm-v2: rate rests on 2 classifiable pools (< 30); 95% CI 9.45–90.55%. Indicative only."
+          }
+        ]
+      },
+      {
+        "cohort": "7dPlus",
+        "dexId": "pumpswap",
+        "minAgeDays": 7,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 5,
+        "eligiblePools": 4,
+        "classifiablePools": 3,
+        "activePools": 2,
+        "inactivePools": 1,
+        "unclassifiablePools": 1,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 1,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 66.67,
+        "activityRateCi95": {
+          "lowPct": 20.77,
+          "highPct": 93.85,
+          "confidence": 0.95
+        },
+        "sampleSize": 3,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 8,
+          "max": 40,
+          "median": 30
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-26T00:00:00.000Z",
+          "latest": "2026-11-27T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 60,
+        "usedEarlierSnapshot": 1,
+        "coverage": {
+          "classifiableShare": 0.75,
+          "lpEventsSyncedPools": 3,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7dPlus · pumpswap: rate rests on 3 classifiable pools (< 30); 95% CI 20.77–93.85%. Indicative only."
+          },
+          {
+            "code": "LOW_CLASSIFIABLE_SHARE",
+            "severity": "warning",
+            "message": "7dPlus · pumpswap: only 75.0% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+          },
+          {
+            "code": "USED_EARLIER_SNAPSHOTS",
+            "severity": "info",
+            "message": "7dPlus · pumpswap: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+          }
+        ]
+      },
+      {
+        "cohort": "30dPlus",
+        "dexId": null,
+        "minAgeDays": 30,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 7,
+        "eligiblePools": 3,
+        "classifiablePools": 3,
+        "activePools": 2,
+        "inactivePools": 1,
+        "unclassifiablePools": 0,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 0,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 66.67,
+        "activityRateCi95": {
+          "lowPct": 20.77,
+          "highPct": 93.85,
+          "confidence": 0.95
+        },
+        "sampleSize": 3,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 30,
+          "max": 45,
+          "median": 40
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-21T00:00:00.000Z",
+          "latest": "2026-11-05T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T23:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 30,
+        "usedEarlierSnapshot": 0,
+        "coverage": {
+          "classifiableShare": 1,
+          "lpEventsSyncedPools": 3,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "30dPlus: rate rests on 3 classifiable pools (< 30); 95% CI 20.77–93.85%. Indicative only."
+          }
+        ]
+      },
+      {
+        "cohort": "30dPlus",
+        "dexId": "meteora-damm-v2",
+        "minAgeDays": 30,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 2,
+        "eligiblePools": 1,
+        "classifiablePools": 1,
+        "activePools": 1,
+        "inactivePools": 0,
+        "unclassifiablePools": 0,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 0,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 100,
+        "activityRateCi95": {
+          "lowPct": 20.65,
+          "highPct": 100,
+          "confidence": 0.95
+        },
+        "sampleSize": 1,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 45,
+          "max": 45,
+          "median": 45
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-21T00:00:00.000Z",
+          "latest": "2026-10-21T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T23:30:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 30,
+        "usedEarlierSnapshot": 0,
+        "coverage": {
+          "classifiableShare": 1,
+          "lpEventsSyncedPools": 1,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "30dPlus · meteora-damm-v2: rate rests on 1 classifiable pools (< 30); 95% CI 20.65–100%. Indicative only."
+          }
+        ]
+      },
+      {
+        "cohort": "30dPlus",
+        "dexId": "pumpswap",
+        "minAgeDays": 30,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 5,
+        "eligiblePools": 2,
+        "classifiablePools": 2,
+        "activePools": 1,
+        "inactivePools": 1,
+        "unclassifiablePools": 0,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 0,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 50,
+        "activityRateCi95": {
+          "lowPct": 9.45,
+          "highPct": 90.55,
+          "confidence": 0.95
+        },
+        "sampleSize": 2,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 30,
+          "max": 40,
+          "median": 35
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-26T00:00:00.000Z",
+          "latest": "2026-11-05T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T23:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 45,
+        "usedEarlierSnapshot": 0,
+        "coverage": {
+          "classifiableShare": 1,
+          "lpEventsSyncedPools": 2,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "30dPlus · pumpswap: rate rests on 2 classifiable pools (< 30); 95% CI 9.45–90.55%. Indicative only."
+          },
+          {
+            "code": "AGES_NEAR_THRESHOLD",
+            "severity": "info",
+            "message": "30dPlus · pumpswap: every pool is 30–40 days old, so this cohort says nothing about pools much older than 30 days."
+          }
+        ]
+      },
+      {
+        "cohort": "7to30d",
+        "dexId": null,
+        "minAgeDays": 7,
+        "maxAgeDays": 30,
+        "poolsWithKnownAge": 7,
+        "eligiblePools": 3,
+        "classifiablePools": 2,
+        "activePools": 1,
+        "inactivePools": 1,
+        "unclassifiablePools": 1,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 1,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 50,
+        "activityRateCi95": {
+          "lowPct": 9.45,
+          "highPct": 90.55,
+          "confidence": 0.95
+        },
+        "sampleSize": 2,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 8,
+          "max": 30,
+          "median": 10
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-11-05T00:01:00.000Z",
+          "latest": "2026-11-27T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T19:00:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 300,
+        "usedEarlierSnapshot": 1,
+        "coverage": {
+          "classifiableShare": 0.6667,
+          "lpEventsSyncedPools": 2,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7to30d: rate rests on 2 classifiable pools (< 30); 95% CI 9.45–90.55%. Indicative only."
+          },
+          {
+            "code": "LOW_CLASSIFIABLE_SHARE",
+            "severity": "warning",
+            "message": "7to30d: only 66.7% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+          },
+          {
+            "code": "STALE_DECIDING_SNAPSHOTS",
+            "severity": "warning",
+            "message": "7to30d: median deciding snapshot is 300 min old (> 240)."
+          },
+          {
+            "code": "USED_EARLIER_SNAPSHOTS",
+            "severity": "info",
+            "message": "7to30d: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+          }
+        ]
+      },
+      {
+        "cohort": "7to30d",
+        "dexId": "meteora-damm-v2",
+        "minAgeDays": 7,
+        "maxAgeDays": 30,
+        "poolsWithKnownAge": 2,
+        "eligiblePools": 1,
+        "classifiablePools": 1,
+        "activePools": 0,
+        "inactivePools": 1,
+        "unclassifiablePools": 0,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 0,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 0,
+        "activityRateCi95": {
+          "lowPct": 0,
+          "highPct": 79.35,
+          "confidence": 0.95
+        },
+        "sampleSize": 1,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 10,
+          "max": 10,
+          "median": 10
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-11-25T00:00:00.000Z",
+          "latest": "2026-11-25T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T19:00:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 300,
+        "usedEarlierSnapshot": 0,
+        "coverage": {
+          "classifiableShare": 1,
+          "lpEventsSyncedPools": 1,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7to30d · meteora-damm-v2: rate rests on 1 classifiable pools (< 30); 95% CI 0–79.35%. Indicative only."
+          },
+          {
+            "code": "STALE_DECIDING_SNAPSHOTS",
+            "severity": "warning",
+            "message": "7to30d · meteora-damm-v2: median deciding snapshot is 300 min old (> 240)."
+          }
+        ]
+      },
+      {
+        "cohort": "7to30d",
+        "dexId": "pumpswap",
+        "minAgeDays": 7,
+        "maxAgeDays": 30,
+        "poolsWithKnownAge": 5,
+        "eligiblePools": 2,
+        "classifiablePools": 1,
+        "activePools": 1,
+        "inactivePools": 0,
+        "unclassifiablePools": 1,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 1,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 100,
+        "activityRateCi95": {
+          "lowPct": 20.65,
+          "highPct": 100,
+          "confidence": 0.95
+        },
+        "sampleSize": 1,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 8,
+          "max": 30,
+          "median": 19
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-11-05T00:01:00.000Z",
+          "latest": "2026-11-27T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T19:00:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 300,
+        "usedEarlierSnapshot": 1,
+        "coverage": {
+          "classifiableShare": 0.5,
+          "lpEventsSyncedPools": 1,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7to30d · pumpswap: rate rests on 1 classifiable pools (< 30); 95% CI 20.65–100%. Indicative only."
+          },
+          {
+            "code": "LOW_CLASSIFIABLE_SHARE",
+            "severity": "warning",
+            "message": "7to30d · pumpswap: only 50.0% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+          },
+          {
+            "code": "STALE_DECIDING_SNAPSHOTS",
+            "severity": "warning",
+            "message": "7to30d · pumpswap: median deciding snapshot is 300 min old (> 240)."
+          },
+          {
+            "code": "USED_EARLIER_SNAPSHOTS",
+            "severity": "info",
+            "message": "7to30d · pumpswap: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+          }
+        ]
+      }
+    ],
+    "methodology": "Cohort = pools whose age (asOf − pool_created_at) is within [min, max) days. Activity rate = active ÷ classifiable × 100, where classifiable = active + inactive (unclassifiable pools are excluded from the denominator, never counted as inactive). Each pool is classified from its latest valid snapshot of the last 24h. The 95% interval is a Wilson score interval on the classifiable sample. This is a cross-sectional rate among tracked pools at asOf, not a survival probability: pools that were never discovered are not in the sample.",
+    "asOf": "2026-12-05T00:00:00.000Z"
+  },
+  "flows": {
+    "network": "solana_golden_fixture",
+    "dexIds": [
+      "meteora-damm-v2",
+      "pumpswap"
+    ],
+    "historyFloor": "2026-05-01T00:00:00.000Z",
+    "aggregates": [
+      {
+        "window": "observed",
+        "dexId": null,
+        "poolsInScope": 8,
+        "maturePools": 8,
+        "coveredPools": 6,
+        "coveredWithEvents": 5,
+        "coveredZeroEvents": 1,
+        "coverageShare": 0.75,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 0,
+          "unknown_creation_time": 0,
+          "dex_unsupported": 0,
+          "never_synced": 2,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 4,
+            "usd": "1420"
+          },
+          "removes": {
+            "count": 3,
+            "usd": "700"
+          },
+          "netUsd": "720",
+          "eventCount": 7,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 1,
+            "excluded": 0,
+            "statedUsd": "1000100",
+            "effectiveUsd": "200"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 4,
+        "poolsNetNegative": 1,
+        "poolsNetZero": 1,
+        "medianNetUsd": "60",
+        "diagnostics": [
+          {
+            "code": "PARTIAL_COVERAGE",
+            "severity": "info",
+            "message": "observed: totals cover 6 of 8 eligible pools (75.0%); uncovered: 2 never_synced."
+          },
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "observed: 6 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "GENUINE_ZERO_EVENTS",
+            "severity": "info",
+            "message": "observed: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+          },
+          {
+            "code": "SUSPECT_PRICING_ADJUSTED",
+            "severity": "warning",
+            "message": "observed: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+          },
+          {
+            "code": "UNEQUAL_WINDOWS",
+            "severity": "info",
+            "message": "observed: each pool is observed over a different span; compare first7d/first30d for like-for-like windows."
+          }
+        ]
+      },
+      {
+        "window": "observed",
+        "dexId": "meteora-damm-v2",
+        "poolsInScope": 3,
+        "maturePools": 3,
+        "coveredPools": 2,
+        "coveredWithEvents": 2,
+        "coveredZeroEvents": 0,
+        "coverageShare": 0.6667,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 0,
+          "unknown_creation_time": 0,
+          "dex_unsupported": 0,
+          "never_synced": 1,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 2,
+            "usd": "370"
+          },
+          "removes": {
+            "count": 1,
+            "usd": "100"
+          },
+          "netUsd": "270",
+          "eventCount": 3,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 0,
+            "excluded": 0,
+            "statedUsd": "0",
+            "effectiveUsd": "0"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 2,
+        "poolsNetNegative": 0,
+        "poolsNetZero": 0,
+        "medianNetUsd": "135",
+        "diagnostics": [
+          {
+            "code": "PARTIAL_COVERAGE",
+            "severity": "info",
+            "message": "observed · meteora-damm-v2: totals cover 2 of 3 eligible pools (66.7%); uncovered: 1 never_synced."
+          },
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "observed · meteora-damm-v2: 2 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "UNEQUAL_WINDOWS",
+            "severity": "info",
+            "message": "observed · meteora-damm-v2: each pool is observed over a different span; compare first7d/first30d for like-for-like windows."
+          }
+        ]
+      },
+      {
+        "window": "observed",
+        "dexId": "pumpswap",
+        "poolsInScope": 5,
+        "maturePools": 5,
+        "coveredPools": 4,
+        "coveredWithEvents": 3,
+        "coveredZeroEvents": 1,
+        "coverageShare": 0.8,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 0,
+          "unknown_creation_time": 0,
+          "dex_unsupported": 0,
+          "never_synced": 1,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 2,
+            "usd": "1050"
+          },
+          "removes": {
+            "count": 2,
+            "usd": "600"
+          },
+          "netUsd": "450",
+          "eventCount": 4,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 1,
+            "excluded": 0,
+            "statedUsd": "1000100",
+            "effectiveUsd": "200"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 2,
+        "poolsNetNegative": 1,
+        "poolsNetZero": 1,
+        "medianNetUsd": "25",
+        "diagnostics": [
+          {
+            "code": "PARTIAL_COVERAGE",
+            "severity": "info",
+            "message": "observed · pumpswap: totals cover 4 of 5 eligible pools (80.0%); uncovered: 1 never_synced."
+          },
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "observed · pumpswap: 4 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "GENUINE_ZERO_EVENTS",
+            "severity": "info",
+            "message": "observed · pumpswap: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+          },
+          {
+            "code": "SUSPECT_PRICING_ADJUSTED",
+            "severity": "warning",
+            "message": "observed · pumpswap: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+          },
+          {
+            "code": "UNEQUAL_WINDOWS",
+            "severity": "info",
+            "message": "observed · pumpswap: each pool is observed over a different span; compare first7d/first30d for like-for-like windows."
+          }
+        ]
+      },
+      {
+        "window": "first7d",
+        "dexId": null,
+        "poolsInScope": 8,
+        "maturePools": 6,
+        "coveredPools": 4,
+        "coveredWithEvents": 3,
+        "coveredZeroEvents": 1,
+        "coverageShare": 0.6667,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 1,
+          "unknown_creation_time": 1,
+          "dex_unsupported": 0,
+          "never_synced": 1,
+          "synced_before_window_end": 1,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 2,
+            "usd": "1300"
+          },
+          "removes": {
+            "count": 1,
+            "usd": "200"
+          },
+          "netUsd": "1100",
+          "eventCount": 3,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 1,
+            "excluded": 0,
+            "statedUsd": "1000100",
+            "effectiveUsd": "200"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 2,
+        "poolsNetNegative": 1,
+        "poolsNetZero": 1,
+        "medianNetUsd": "150",
+        "diagnostics": [
+          {
+            "code": "PARTIAL_COVERAGE",
+            "severity": "info",
+            "message": "first7d: totals cover 4 of 6 eligible pools (66.7%); uncovered: 1 never_synced, 1 synced_before_window_end."
+          },
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "first7d: 4 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "GENUINE_ZERO_EVENTS",
+            "severity": "info",
+            "message": "first7d: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+          },
+          {
+            "code": "SUSPECT_PRICING_ADJUSTED",
+            "severity": "warning",
+            "message": "first7d: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+          }
+        ]
+      },
+      {
+        "window": "first7d",
+        "dexId": "meteora-damm-v2",
+        "poolsInScope": 3,
+        "maturePools": 2,
+        "coveredPools": 1,
+        "coveredWithEvents": 1,
+        "coveredZeroEvents": 0,
+        "coverageShare": 0.5,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 0,
+          "unknown_creation_time": 1,
+          "dex_unsupported": 0,
+          "never_synced": 0,
+          "synced_before_window_end": 1,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 1,
+            "usd": "300"
+          },
+          "removes": {
+            "count": 0,
+            "usd": "0"
+          },
+          "netUsd": "300",
+          "eventCount": 1,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 0,
+            "excluded": 0,
+            "statedUsd": "0",
+            "effectiveUsd": "0"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 1,
+        "poolsNetNegative": 0,
+        "poolsNetZero": 0,
+        "medianNetUsd": "300",
+        "diagnostics": [
+          {
+            "code": "PARTIAL_COVERAGE",
+            "severity": "info",
+            "message": "first7d · meteora-damm-v2: totals cover 1 of 2 eligible pools (50.0%); uncovered: 1 synced_before_window_end."
+          },
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "first7d · meteora-damm-v2: 1 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "ONE_SIDED_EVENTS",
+            "severity": "warning",
+            "message": "first7d · meteora-damm-v2: 1 adds vs 0 removes in the collected sample. This describes the ingested events only, not the DEX as a whole; check whether initial pool liquidity is reported as an add before reading net flow."
+          }
+        ]
+      },
+      {
+        "window": "first7d",
+        "dexId": "pumpswap",
+        "poolsInScope": 5,
+        "maturePools": 4,
+        "coveredPools": 3,
+        "coveredWithEvents": 2,
+        "coveredZeroEvents": 1,
+        "coverageShare": 0.75,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 1,
+          "unknown_creation_time": 0,
+          "dex_unsupported": 0,
+          "never_synced": 1,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 1,
+            "usd": "1000"
+          },
+          "removes": {
+            "count": 1,
+            "usd": "200"
+          },
+          "netUsd": "800",
+          "eventCount": 2,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 1,
+            "excluded": 0,
+            "statedUsd": "1000100",
+            "effectiveUsd": "200"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 1,
+        "poolsNetNegative": 1,
+        "poolsNetZero": 1,
+        "medianNetUsd": "0",
+        "diagnostics": [
+          {
+            "code": "PARTIAL_COVERAGE",
+            "severity": "info",
+            "message": "first7d · pumpswap: totals cover 3 of 4 eligible pools (75.0%); uncovered: 1 never_synced."
+          },
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "first7d · pumpswap: 3 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "GENUINE_ZERO_EVENTS",
+            "severity": "info",
+            "message": "first7d · pumpswap: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+          },
+          {
+            "code": "SUSPECT_PRICING_ADJUSTED",
+            "severity": "warning",
+            "message": "first7d · pumpswap: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+          }
+        ]
+      },
+      {
+        "window": "first30d",
+        "dexId": null,
+        "poolsInScope": 8,
+        "maturePools": 3,
+        "coveredPools": 3,
+        "coveredWithEvents": 2,
+        "coveredZeroEvents": 1,
+        "coverageShare": 1,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 4,
+          "unknown_creation_time": 1,
+          "dex_unsupported": 0,
+          "never_synced": 0,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 2,
+            "usd": "1300"
+          },
+          "removes": {
+            "count": 2,
+            "usd": "500"
+          },
+          "netUsd": "800",
+          "eventCount": 4,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 0,
+            "excluded": 0,
+            "statedUsd": "0",
+            "effectiveUsd": "0"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 2,
+        "poolsNetNegative": 0,
+        "poolsNetZero": 1,
+        "medianNetUsd": "200",
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "first30d: 3 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "GENUINE_ZERO_EVENTS",
+            "severity": "info",
+            "message": "first30d: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+          }
+        ]
+      },
+      {
+        "window": "first30d",
+        "dexId": "meteora-damm-v2",
+        "poolsInScope": 3,
+        "maturePools": 1,
+        "coveredPools": 1,
+        "coveredWithEvents": 1,
+        "coveredZeroEvents": 0,
+        "coverageShare": 1,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 1,
+          "unknown_creation_time": 1,
+          "dex_unsupported": 0,
+          "never_synced": 0,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 1,
+            "usd": "300"
+          },
+          "removes": {
+            "count": 1,
+            "usd": "100"
+          },
+          "netUsd": "200",
+          "eventCount": 2,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 0,
+            "excluded": 0,
+            "statedUsd": "0",
+            "effectiveUsd": "0"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 1,
+        "poolsNetNegative": 0,
+        "poolsNetZero": 0,
+        "medianNetUsd": "200",
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "first30d · meteora-damm-v2: 1 covered pools (< 30); describe, don't generalise."
+          }
+        ]
+      },
+      {
+        "window": "first30d",
+        "dexId": "pumpswap",
+        "poolsInScope": 5,
+        "maturePools": 2,
+        "coveredPools": 2,
+        "coveredWithEvents": 1,
+        "coveredZeroEvents": 1,
+        "coverageShare": 1,
+        "dataStatus": "insufficient_coverage",
+        "notCoveredByReason": {
+          "not_mature": 3,
+          "unknown_creation_time": 0,
+          "dex_unsupported": 0,
+          "never_synced": 0,
+          "synced_before_window_end": 0,
+          "before_history_floor": 0
+        },
+        "totals": {
+          "adds": {
+            "count": 1,
+            "usd": "1000"
+          },
+          "removes": {
+            "count": 1,
+            "usd": "400"
+          },
+          "netUsd": "600",
+          "eventCount": 2,
+          "unpricedEvents": 0,
+          "priceAdjustments": {
+            "repriced": 0,
+            "excluded": 0,
+            "statedUsd": "0",
+            "effectiveUsd": "0"
+          },
+          "usdComplete": true
+        },
+        "poolsNetPositive": 1,
+        "poolsNetNegative": 0,
+        "poolsNetZero": 1,
+        "medianNetUsd": "300",
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "info",
+            "message": "first30d · pumpswap: 2 covered pools (< 30); describe, don't generalise."
+          },
+          {
+            "code": "GENUINE_ZERO_EVENTS",
+            "severity": "info",
+            "message": "first30d · pumpswap: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+          }
+        ]
+      }
+    ],
+    "pricingAdjustments": [
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP4Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "txHash": "P4-tx0",
+        "blockTimestamp": "2026-11-28T00:00:00.000Z",
+        "kind": "remove",
+        "check": "side_mismatch",
+        "statedUsd": "1000100",
+        "effectiveUsd": "200",
+        "baseSideUsd": "1000000",
+        "quoteSideUsd": "100"
+      }
+    ],
+    "pools": [
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP4Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P4",
+        "poolCreatedAt": "2026-11-27T00:00:00.000Z",
+        "ageDays": 8,
+        "eventsLastSyncedAt": "2026-12-04T22:00:00.000Z",
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "covered",
+            "start": "2026-11-27T00:00:00.000Z",
+            "end": "2026-12-04T22:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 0,
+                "usd": "0"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "200"
+              },
+              "netUsd": "-200",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 1,
+                "excluded": 0,
+                "statedUsd": "1000100",
+                "effectiveUsd": "200"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first7d",
+            "coverage": "covered",
+            "start": "2026-11-27T00:00:00.000Z",
+            "end": "2026-12-04T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 0,
+                "usd": "0"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "200"
+              },
+              "netUsd": "-200",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 1,
+                "excluded": 0,
+                "statedUsd": "1000100",
+                "effectiveUsd": "200"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first30d",
+            "coverage": "not_mature",
+            "start": "2026-11-27T00:00:00.000Z",
+            "end": "2026-12-27T00:00:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP2Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P2",
+        "poolCreatedAt": "2026-11-05T00:00:00.000Z",
+        "ageDays": 30,
+        "eventsLastSyncedAt": "2026-12-05T00:00:00.000Z",
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "covered",
+            "start": "2026-11-05T00:00:00.000Z",
+            "end": "2026-12-05T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 0,
+                "usd": "0"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "0",
+              "eventCount": 0,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "zero_events"
+          },
+          {
+            "window": "first7d",
+            "coverage": "covered",
+            "start": "2026-11-05T00:00:00.000Z",
+            "end": "2026-11-12T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 0,
+                "usd": "0"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "0",
+              "eventCount": 0,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "zero_events"
+          },
+          {
+            "window": "first30d",
+            "coverage": "covered",
+            "start": "2026-11-05T00:00:00.000Z",
+            "end": "2026-12-05T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 0,
+                "usd": "0"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "0",
+              "eventCount": 0,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "zero_events"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP5Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P5",
+        "poolCreatedAt": "2026-12-03T00:00:00.000Z",
+        "ageDays": 2,
+        "eventsLastSyncedAt": "2026-12-04T23:00:00.000Z",
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "covered",
+            "start": "2026-12-03T00:00:00.000Z",
+            "end": "2026-12-04T23:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "50"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "50",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first7d",
+            "coverage": "not_mature",
+            "start": "2026-12-03T00:00:00.000Z",
+            "end": "2026-12-10T00:00:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          },
+          {
+            "window": "first30d",
+            "coverage": "not_mature",
+            "start": "2026-12-03T00:00:00.000Z",
+            "end": "2027-01-02T00:00:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM2Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "name": "M2",
+        "poolCreatedAt": "2026-11-25T00:00:00.000Z",
+        "ageDays": 10,
+        "eventsLastSyncedAt": "2026-11-30T00:00:00.000Z",
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "covered",
+            "start": "2026-11-25T00:00:00.000Z",
+            "end": "2026-11-30T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "70"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "70",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first7d",
+            "coverage": "synced_before_window_end",
+            "start": "2026-11-25T00:00:00.000Z",
+            "end": "2026-12-02T00:00:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          },
+          {
+            "window": "first30d",
+            "coverage": "not_mature",
+            "start": "2026-11-25T00:00:00.000Z",
+            "end": "2026-12-25T00:00:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM1Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "name": "M1",
+        "poolCreatedAt": "2026-10-21T00:00:00.000Z",
+        "ageDays": 45,
+        "eventsLastSyncedAt": "2026-12-04T23:00:00.000Z",
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "covered",
+            "start": "2026-10-21T00:00:00.000Z",
+            "end": "2026-12-04T23:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "300"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "100"
+              },
+              "netUsd": "200",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first7d",
+            "coverage": "covered",
+            "start": "2026-10-21T00:00:00.000Z",
+            "end": "2026-10-28T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "300"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "300",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first30d",
+            "coverage": "covered",
+            "start": "2026-10-21T00:00:00.000Z",
+            "end": "2026-11-20T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "300"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "100"
+              },
+              "netUsd": "200",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP1Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P1",
+        "poolCreatedAt": "2026-10-26T00:00:00.000Z",
+        "ageDays": 40,
+        "eventsLastSyncedAt": "2026-12-04T23:00:00.000Z",
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "covered",
+            "start": "2026-10-26T00:00:00.000Z",
+            "end": "2026-12-04T23:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "1000"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "400"
+              },
+              "netUsd": "600",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first7d",
+            "coverage": "covered",
+            "start": "2026-10-26T00:00:00.000Z",
+            "end": "2026-11-02T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "1000"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "1000",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          },
+          {
+            "window": "first30d",
+            "coverage": "covered",
+            "start": "2026-10-26T00:00:00.000Z",
+            "end": "2026-11-25T00:00:00.000Z",
+            "amounts": {
+              "adds": {
+                "count": 1,
+                "usd": "1000"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "400"
+              },
+              "netUsd": "600",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "outcome": "events"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM3Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "name": "M3",
+        "poolCreatedAt": null,
+        "ageDays": null,
+        "eventsLastSyncedAt": null,
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "never_synced",
+            "start": null,
+            "end": null,
+            "amounts": null,
+            "outcome": "no_coverage"
+          },
+          {
+            "window": "first7d",
+            "coverage": "unknown_creation_time",
+            "start": null,
+            "end": null,
+            "amounts": null,
+            "outcome": "no_coverage"
+          },
+          {
+            "window": "first30d",
+            "coverage": "unknown_creation_time",
+            "start": null,
+            "end": null,
+            "amounts": null,
+            "outcome": "no_coverage"
+          }
+        ]
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP3Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "name": "P3",
+        "poolCreatedAt": "2026-11-05T00:01:00.000Z",
+        "ageDays": 30,
+        "eventsLastSyncedAt": null,
+        "windows": [
+          {
+            "window": "observed",
+            "coverage": "never_synced",
+            "start": "2026-11-05T00:01:00.000Z",
+            "end": null,
+            "amounts": null,
+            "outcome": "no_coverage"
+          },
+          {
+            "window": "first7d",
+            "coverage": "never_synced",
+            "start": "2026-11-05T00:01:00.000Z",
+            "end": "2026-11-12T00:01:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          },
+          {
+            "window": "first30d",
+            "coverage": "not_mature",
+            "start": "2026-11-05T00:01:00.000Z",
+            "end": "2026-12-05T00:01:00.000Z",
+            "amounts": null,
+            "outcome": "no_coverage"
+          }
+        ]
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 200,
+      "total": 8,
+      "totalPages": 1
+    },
+    "methodology": "Gross additions = Σ effective USD of add events; gross removals = Σ effective USD of remove events. Effective USD is the provider's volume_in_usd unless the event fails a price check (PumpSwap sides more than 5x apart, or base price outside 5x of the pool's daily candle range); then it is re-derived from the SOL/USDC/USDT side (or the daily close), or excluded when no trustworthy reference exists. net flow = additions − removals (exact decimals). Net LP event flow is an event-time flow measure: it is not historical TVL change, current TVL, or an exact reserve delta. first7d / first30d cover [pool_created_at, pool_created_at + N days). A window counts only when it is covered: the DEX serves LP events, the pool is old enough for the window to have ended, the window starts on or after the provider history floor (2026-05-01), and the pool's full LP-event history was synced after the window ended. In a covered window, zero events means no liquidity was added or removed; uncovered windows report no amounts at all. 'observed' covers each pool from its coverage start to its last complete sync, so window lengths differ between pools. first7d and first30d are computed over different sets of covered pools (a pool can be covered for 7 days but not yet mature for 30), so do not subtract or chain one from the other.",
+    "asOf": "2026-12-05T00:00:00.000Z"
+  },
+  "overview": {
+    "network": "solana_golden_fixture",
+    "trackedPools": 8,
+    "classifiablePools": 6,
+    "unclassifiablePools": 2,
+    "activePools": 4,
+    "activityRate7dPlus": 60,
+    "activityRate30dPlus": 66.67,
+    "activityRate7dPlusStatus": "insufficient_sample",
+    "activityRate30dPlusStatus": "insufficient_sample",
+    "observedReserveTotalUsd": "65000.00",
+    "lpEventFlow": {
+      "grossAddsUsd": "1420.00",
+      "grossRemovalsUsd": "700.00",
+      "netLpEventFlowUsd": "720.00",
+      "eventCount": 7,
+      "supportedDexIds": [
+        "pumpswap",
+        "meteora-damm-v2"
+      ],
+      "windowLabel": "All observed events on 6 pools with complete LP-event history"
+    },
+    "thresholds": {
+      "reserveUsd": 5000,
+      "volume24hUsd": 1000,
+      "transactions24h": 10
+    },
+    "thresholdsSource": "request",
+    "coverage": {
+      "totalPools": 8,
+      "classifiablePools": 6,
+      "unclassifiablePools": 2,
+      "eventSupportedDexIds": [
+        "pumpswap",
+        "meteora-damm-v2"
+      ],
+      "eventHistoryStartNote": "Liquidity event history is available from 2026-05-01 onwards for supported Solana DEXs (PumpSwap and Meteora DAMM v2)."
+    },
+    "activity": {
+      "totalPools": 8,
+      "active": 4,
+      "inactive": 2,
+      "unclassifiable": 2,
+      "unclassifiableByReason": {
+        "no_snapshot": 1,
+        "snapshot_expired": 1,
+        "missing_inputs": 0,
+        "invalid_inputs": 0
+      },
+      "inactiveByFailedCriterion": {
+        "reserveUsd": 1,
+        "volume24hUsd": 0,
+        "transactions24h": 1
+      },
+      "activityRate": 66.67
+    },
+    "snapshotMaxAgeMinutes": 1440,
+    "cohorts": [
+      {
+        "cohort": "7dPlus",
+        "dexId": null,
+        "minAgeDays": 7,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 7,
+        "eligiblePools": 6,
+        "classifiablePools": 5,
+        "activePools": 3,
+        "inactivePools": 2,
+        "unclassifiablePools": 1,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 1,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 60,
+        "activityRateCi95": {
+          "lowPct": 23.07,
+          "highPct": 88.24,
+          "confidence": 0.95
+        },
+        "sampleSize": 5,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 8,
+          "max": 45,
+          "median": 30
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-21T00:00:00.000Z",
+          "latest": "2026-11-27T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 60,
+        "usedEarlierSnapshot": 1,
+        "coverage": {
+          "classifiableShare": 0.8333,
+          "lpEventsSyncedPools": 5,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7dPlus: rate rests on 5 classifiable pools (< 30); 95% CI 23.07–88.24%. Indicative only."
+          },
+          {
+            "code": "LOW_CLASSIFIABLE_SHARE",
+            "severity": "warning",
+            "message": "7dPlus: only 83.3% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+          },
+          {
+            "code": "USED_EARLIER_SNAPSHOTS",
+            "severity": "info",
+            "message": "7dPlus: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+          }
+        ]
+      },
+      {
+        "cohort": "30dPlus",
+        "dexId": null,
+        "minAgeDays": 30,
+        "maxAgeDays": null,
+        "poolsWithKnownAge": 7,
+        "eligiblePools": 3,
+        "classifiablePools": 3,
+        "activePools": 2,
+        "inactivePools": 1,
+        "unclassifiablePools": 0,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 0,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 66.67,
+        "activityRateCi95": {
+          "lowPct": 20.77,
+          "highPct": 93.85,
+          "confidence": 0.95
+        },
+        "sampleSize": 3,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 30,
+          "max": 45,
+          "median": 40
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-10-21T00:00:00.000Z",
+          "latest": "2026-11-05T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T23:00:00.000Z",
+          "latest": "2026-12-04T23:30:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 30,
+        "usedEarlierSnapshot": 0,
+        "coverage": {
+          "classifiableShare": 1,
+          "lpEventsSyncedPools": 3,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "30dPlus: rate rests on 3 classifiable pools (< 30); 95% CI 20.77–93.85%. Indicative only."
+          }
+        ]
+      },
+      {
+        "cohort": "7to30d",
+        "dexId": null,
+        "minAgeDays": 7,
+        "maxAgeDays": 30,
+        "poolsWithKnownAge": 7,
+        "eligiblePools": 3,
+        "classifiablePools": 2,
+        "activePools": 1,
+        "inactivePools": 1,
+        "unclassifiablePools": 1,
+        "unclassifiableByReason": {
+          "no_snapshot": 0,
+          "snapshot_expired": 1,
+          "missing_inputs": 0,
+          "invalid_inputs": 0
+        },
+        "activityRatePct": 50,
+        "activityRateCi95": {
+          "lowPct": 9.45,
+          "highPct": 90.55,
+          "confidence": 0.95
+        },
+        "sampleSize": 2,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "ageDays": {
+          "min": 8,
+          "max": 30,
+          "median": 10
+        },
+        "poolCreatedAt": {
+          "earliest": "2026-11-05T00:01:00.000Z",
+          "latest": "2026-11-27T00:00:00.000Z"
+        },
+        "snapshotObservedAt": {
+          "earliest": "2026-12-04T19:00:00.000Z",
+          "latest": "2026-12-04T19:00:00.000Z"
+        },
+        "medianSnapshotAgeMinutes": 300,
+        "usedEarlierSnapshot": 1,
+        "coverage": {
+          "classifiableShare": 0.6667,
+          "lpEventsSyncedPools": 2,
+          "ohlcvSyncedPools": 0
+        },
+        "diagnostics": [
+          {
+            "code": "SMALL_SAMPLE",
+            "severity": "warning",
+            "message": "7to30d: rate rests on 2 classifiable pools (< 30); 95% CI 9.45–90.55%. Indicative only."
+          },
+          {
+            "code": "LOW_CLASSIFIABLE_SHARE",
+            "severity": "warning",
+            "message": "7to30d: only 66.7% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+          },
+          {
+            "code": "STALE_DECIDING_SNAPSHOTS",
+            "severity": "warning",
+            "message": "7to30d: median deciding snapshot is 300 min old (> 240)."
+          },
+          {
+            "code": "USED_EARLIER_SNAPSHOTS",
+            "severity": "info",
+            "message": "7to30d: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+          }
+        ]
+      }
+    ],
+    "lpFlowCoverage": {
+      "window": "observed",
+      "dexId": null,
+      "poolsInScope": 8,
+      "maturePools": 8,
+      "coveredPools": 6,
+      "coveredWithEvents": 5,
+      "coveredZeroEvents": 1,
+      "coverageShare": 0.75,
+      "dataStatus": "insufficient_coverage",
+      "notCoveredByReason": {
+        "not_mature": 0,
+        "unknown_creation_time": 0,
+        "dex_unsupported": 0,
+        "never_synced": 2,
+        "synced_before_window_end": 0,
+        "before_history_floor": 0
+      },
+      "totals": {
+        "adds": {
+          "count": 4,
+          "usd": "1420"
+        },
+        "removes": {
+          "count": 3,
+          "usd": "700"
+        },
+        "netUsd": "720",
+        "eventCount": 7,
+        "unpricedEvents": 0,
+        "priceAdjustments": {
+          "repriced": 1,
+          "excluded": 0,
+          "statedUsd": "1000100",
+          "effectiveUsd": "200"
+        },
+        "usdComplete": true
+      },
+      "poolsNetPositive": 4,
+      "poolsNetNegative": 1,
+      "poolsNetZero": 1,
+      "medianNetUsd": "60",
+      "diagnostics": [
+        {
+          "code": "PARTIAL_COVERAGE",
+          "severity": "info",
+          "message": "observed: totals cover 6 of 8 eligible pools (75.0%); uncovered: 2 never_synced."
+        },
+        {
+          "code": "SMALL_SAMPLE",
+          "severity": "info",
+          "message": "observed: 6 covered pools (< 30); describe, don't generalise."
+        },
+        {
+          "code": "GENUINE_ZERO_EVENTS",
+          "severity": "info",
+          "message": "observed: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+        },
+        {
+          "code": "SUSPECT_PRICING_ADJUSTED",
+          "severity": "warning",
+          "message": "observed: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+        },
+        {
+          "code": "UNEQUAL_WINDOWS",
+          "severity": "info",
+          "message": "observed: each pool is observed over a different span; compare first7d/first30d for like-for-like windows."
+        }
+      ]
+    },
+    "dataQuality": {
+      "snapshotFreshness": {
+        "dexId": null,
+        "totalPools": 8,
+        "fresh": 5,
+        "stale": 1,
+        "expired": 1,
+        "missing": 1,
+        "incompleteLatestSnapshot": 1,
+        "medianSnapshotsPerPool": 1,
+        "oldestLatestSnapshotAt": "2026-12-03T23:00:00.000Z",
+        "newestLatestSnapshotAt": "2026-12-04T23:50:00.000Z"
+      },
+      "warnings": [
+        {
+          "code": "AGE_BUCKETS_EMPTY",
+          "severity": "warning",
+          "message": "No pools in age bucket(s) <1d, 90d+. The age profile reflects which discovery windows were run, not the market's age distribution."
+        },
+        {
+          "code": "UNKNOWN_POOL_AGE",
+          "severity": "warning",
+          "message": "1 pool(s) have no creation time and are excluded from age cohorts."
+        },
+        {
+          "code": "SMALL_COHORT",
+          "severity": "warning",
+          "message": "meteora-damm-v2: only 2 pools aged 7d+ (< 30); rates for this cohort are indicative only."
+        },
+        {
+          "code": "SMALL_COHORT",
+          "severity": "warning",
+          "message": "meteora-damm-v2: only 1 pools aged 30d+ (< 30); rates for this cohort are indicative only."
+        },
+        {
+          "code": "SMALL_COHORT",
+          "severity": "warning",
+          "message": "pumpswap: only 4 pools aged 7d+ (< 30); rates for this cohort are indicative only."
+        },
+        {
+          "code": "SMALL_COHORT",
+          "severity": "warning",
+          "message": "pumpswap: only 2 pools aged 30d+ (< 30); rates for this cohort are indicative only."
+        },
+        {
+          "code": "SNAPSHOTS_EXPIRED_OR_MISSING",
+          "severity": "critical",
+          "message": "2 of 8 pools have no snapshot from the last 24h; their activity cannot be classified as of now."
+        },
+        {
+          "code": "SHALLOW_SNAPSHOT_HISTORY",
+          "severity": "info",
+          "message": "Median 1 snapshot(s) per pool: activity is a single point-in-time reading, not a trend."
+        },
+        {
+          "code": "LOW_OHLCV_COVERAGE",
+          "severity": "info",
+          "message": "meteora-damm-v2: daily OHLCV synced for 0 of 3 pools (0.0%)."
+        },
+        {
+          "code": "LOW_OHLCV_COVERAGE",
+          "severity": "info",
+          "message": "pumpswap: daily OHLCV synced for 0 of 5 pools (0.0%)."
+        }
+      ]
+    },
+    "asOf": "2026-12-05T00:00:00.000Z"
+  },
+  "dexComparison": {
+    "network": "solana_golden_fixture",
+    "thresholds": {
+      "reserveUsd": 5000,
+      "volume24hUsd": 1000,
+      "transactions24h": 10
+    },
+    "thresholdsSource": "request",
+    "dexes": [
+      {
+        "dexId": "meteora-damm-v2",
+        "dexName": "meteora-damm-v2",
+        "supportsLiquidityEvents": true,
+        "totalPools": 3,
+        "classifiablePools": 3,
+        "unclassifiablePools": 0,
+        "activePools": 2,
+        "activityRate": 66.67,
+        "medianReserveUsd": "9000.00",
+        "medianVolume24hUsd": "2000.00",
+        "grossAddsUsd": "370.00",
+        "grossRemovalsUsd": "100.00",
+        "netLpEventFlowUsd": "270.00",
+        "sampleSize": 3,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "coverage": {
+          "classifiableShare": 1,
+          "freshSnapshotPools": 2,
+          "lpEventsSyncedPools": 2,
+          "lpEventsSyncedShare": 0.6667,
+          "ohlcvSyncedPools": 0,
+          "ohlcvSyncedShare": 0
+        },
+        "activityRateCi95": {
+          "lowPct": 20.77,
+          "highPct": 93.85,
+          "confidence": 0.95
+        },
+        "cohorts": [
+          {
+            "cohort": "7dPlus",
+            "dexId": "meteora-damm-v2",
+            "minAgeDays": 7,
+            "maxAgeDays": null,
+            "poolsWithKnownAge": 2,
+            "eligiblePools": 2,
+            "classifiablePools": 2,
+            "activePools": 1,
+            "inactivePools": 1,
+            "unclassifiablePools": 0,
+            "unclassifiableByReason": {
+              "no_snapshot": 0,
+              "snapshot_expired": 0,
+              "missing_inputs": 0,
+              "invalid_inputs": 0
+            },
+            "activityRatePct": 50,
+            "activityRateCi95": {
+              "lowPct": 9.45,
+              "highPct": 90.55,
+              "confidence": 0.95
+            },
+            "sampleSize": 2,
+            "sampleAdequate": false,
+            "dataStatus": "insufficient_sample",
+            "ageDays": {
+              "min": 10,
+              "max": 45,
+              "median": 27.5
+            },
+            "poolCreatedAt": {
+              "earliest": "2026-10-21T00:00:00.000Z",
+              "latest": "2026-11-25T00:00:00.000Z"
+            },
+            "snapshotObservedAt": {
+              "earliest": "2026-12-04T19:00:00.000Z",
+              "latest": "2026-12-04T23:30:00.000Z"
+            },
+            "medianSnapshotAgeMinutes": 165,
+            "usedEarlierSnapshot": 0,
+            "coverage": {
+              "classifiableShare": 1,
+              "lpEventsSyncedPools": 2,
+              "ohlcvSyncedPools": 0
+            },
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "warning",
+                "message": "7dPlus · meteora-damm-v2: rate rests on 2 classifiable pools (< 30); 95% CI 9.45–90.55%. Indicative only."
+              }
+            ]
+          },
+          {
+            "cohort": "30dPlus",
+            "dexId": "meteora-damm-v2",
+            "minAgeDays": 30,
+            "maxAgeDays": null,
+            "poolsWithKnownAge": 2,
+            "eligiblePools": 1,
+            "classifiablePools": 1,
+            "activePools": 1,
+            "inactivePools": 0,
+            "unclassifiablePools": 0,
+            "unclassifiableByReason": {
+              "no_snapshot": 0,
+              "snapshot_expired": 0,
+              "missing_inputs": 0,
+              "invalid_inputs": 0
+            },
+            "activityRatePct": 100,
+            "activityRateCi95": {
+              "lowPct": 20.65,
+              "highPct": 100,
+              "confidence": 0.95
+            },
+            "sampleSize": 1,
+            "sampleAdequate": false,
+            "dataStatus": "insufficient_sample",
+            "ageDays": {
+              "min": 45,
+              "max": 45,
+              "median": 45
+            },
+            "poolCreatedAt": {
+              "earliest": "2026-10-21T00:00:00.000Z",
+              "latest": "2026-10-21T00:00:00.000Z"
+            },
+            "snapshotObservedAt": {
+              "earliest": "2026-12-04T23:30:00.000Z",
+              "latest": "2026-12-04T23:30:00.000Z"
+            },
+            "medianSnapshotAgeMinutes": 30,
+            "usedEarlierSnapshot": 0,
+            "coverage": {
+              "classifiableShare": 1,
+              "lpEventsSyncedPools": 1,
+              "ohlcvSyncedPools": 0
+            },
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "warning",
+                "message": "30dPlus · meteora-damm-v2: rate rests on 1 classifiable pools (< 30); 95% CI 20.65–100%. Indicative only."
+              }
+            ]
+          },
+          {
+            "cohort": "7to30d",
+            "dexId": "meteora-damm-v2",
+            "minAgeDays": 7,
+            "maxAgeDays": 30,
+            "poolsWithKnownAge": 2,
+            "eligiblePools": 1,
+            "classifiablePools": 1,
+            "activePools": 0,
+            "inactivePools": 1,
+            "unclassifiablePools": 0,
+            "unclassifiableByReason": {
+              "no_snapshot": 0,
+              "snapshot_expired": 0,
+              "missing_inputs": 0,
+              "invalid_inputs": 0
+            },
+            "activityRatePct": 0,
+            "activityRateCi95": {
+              "lowPct": 0,
+              "highPct": 79.35,
+              "confidence": 0.95
+            },
+            "sampleSize": 1,
+            "sampleAdequate": false,
+            "dataStatus": "insufficient_sample",
+            "ageDays": {
+              "min": 10,
+              "max": 10,
+              "median": 10
+            },
+            "poolCreatedAt": {
+              "earliest": "2026-11-25T00:00:00.000Z",
+              "latest": "2026-11-25T00:00:00.000Z"
+            },
+            "snapshotObservedAt": {
+              "earliest": "2026-12-04T19:00:00.000Z",
+              "latest": "2026-12-04T19:00:00.000Z"
+            },
+            "medianSnapshotAgeMinutes": 300,
+            "usedEarlierSnapshot": 0,
+            "coverage": {
+              "classifiableShare": 1,
+              "lpEventsSyncedPools": 1,
+              "ohlcvSyncedPools": 0
+            },
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "warning",
+                "message": "7to30d · meteora-damm-v2: rate rests on 1 classifiable pools (< 30); 95% CI 0–79.35%. Indicative only."
+              },
+              {
+                "code": "STALE_DECIDING_SNAPSHOTS",
+                "severity": "warning",
+                "message": "7to30d · meteora-damm-v2: median deciding snapshot is 300 min old (> 240)."
+              }
+            ]
+          }
+        ],
+        "lpFlow": [
+          {
+            "window": "observed",
+            "dexId": "meteora-damm-v2",
+            "poolsInScope": 3,
+            "maturePools": 3,
+            "coveredPools": 2,
+            "coveredWithEvents": 2,
+            "coveredZeroEvents": 0,
+            "coverageShare": 0.6667,
+            "dataStatus": "insufficient_coverage",
+            "notCoveredByReason": {
+              "not_mature": 0,
+              "unknown_creation_time": 0,
+              "dex_unsupported": 0,
+              "never_synced": 1,
+              "synced_before_window_end": 0,
+              "before_history_floor": 0
+            },
+            "totals": {
+              "adds": {
+                "count": 2,
+                "usd": "370"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "100"
+              },
+              "netUsd": "270",
+              "eventCount": 3,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "poolsNetPositive": 2,
+            "poolsNetNegative": 0,
+            "poolsNetZero": 0,
+            "medianNetUsd": "135",
+            "diagnostics": [
+              {
+                "code": "PARTIAL_COVERAGE",
+                "severity": "info",
+                "message": "observed · meteora-damm-v2: totals cover 2 of 3 eligible pools (66.7%); uncovered: 1 never_synced."
+              },
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "observed · meteora-damm-v2: 2 covered pools (< 30); describe, don't generalise."
+              },
+              {
+                "code": "UNEQUAL_WINDOWS",
+                "severity": "info",
+                "message": "observed · meteora-damm-v2: each pool is observed over a different span; compare first7d/first30d for like-for-like windows."
+              }
+            ]
+          },
+          {
+            "window": "first7d",
+            "dexId": "meteora-damm-v2",
+            "poolsInScope": 3,
+            "maturePools": 2,
+            "coveredPools": 1,
+            "coveredWithEvents": 1,
+            "coveredZeroEvents": 0,
+            "coverageShare": 0.5,
+            "dataStatus": "insufficient_coverage",
+            "notCoveredByReason": {
+              "not_mature": 0,
+              "unknown_creation_time": 1,
+              "dex_unsupported": 0,
+              "never_synced": 0,
+              "synced_before_window_end": 1,
+              "before_history_floor": 0
+            },
+            "totals": {
+              "adds": {
+                "count": 1,
+                "usd": "300"
+              },
+              "removes": {
+                "count": 0,
+                "usd": "0"
+              },
+              "netUsd": "300",
+              "eventCount": 1,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "poolsNetPositive": 1,
+            "poolsNetNegative": 0,
+            "poolsNetZero": 0,
+            "medianNetUsd": "300",
+            "diagnostics": [
+              {
+                "code": "PARTIAL_COVERAGE",
+                "severity": "info",
+                "message": "first7d · meteora-damm-v2: totals cover 1 of 2 eligible pools (50.0%); uncovered: 1 synced_before_window_end."
+              },
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "first7d · meteora-damm-v2: 1 covered pools (< 30); describe, don't generalise."
+              },
+              {
+                "code": "ONE_SIDED_EVENTS",
+                "severity": "warning",
+                "message": "first7d · meteora-damm-v2: 1 adds vs 0 removes in the collected sample. This describes the ingested events only, not the DEX as a whole; check whether initial pool liquidity is reported as an add before reading net flow."
+              }
+            ]
+          },
+          {
+            "window": "first30d",
+            "dexId": "meteora-damm-v2",
+            "poolsInScope": 3,
+            "maturePools": 1,
+            "coveredPools": 1,
+            "coveredWithEvents": 1,
+            "coveredZeroEvents": 0,
+            "coverageShare": 1,
+            "dataStatus": "insufficient_coverage",
+            "notCoveredByReason": {
+              "not_mature": 1,
+              "unknown_creation_time": 1,
+              "dex_unsupported": 0,
+              "never_synced": 0,
+              "synced_before_window_end": 0,
+              "before_history_floor": 0
+            },
+            "totals": {
+              "adds": {
+                "count": 1,
+                "usd": "300"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "100"
+              },
+              "netUsd": "200",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "poolsNetPositive": 1,
+            "poolsNetNegative": 0,
+            "poolsNetZero": 0,
+            "medianNetUsd": "200",
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "first30d · meteora-damm-v2: 1 covered pools (< 30); describe, don't generalise."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dexId": "pumpswap",
+        "dexName": "pumpswap",
+        "supportsLiquidityEvents": true,
+        "totalPools": 5,
+        "classifiablePools": 3,
+        "unclassifiablePools": 2,
+        "activePools": 2,
+        "activityRate": 66.67,
+        "medianReserveUsd": "7500.00",
+        "medianVolume24hUsd": "5000.00",
+        "grossAddsUsd": "1050.00",
+        "grossRemovalsUsd": "600.00",
+        "netLpEventFlowUsd": "450.00",
+        "sampleSize": 3,
+        "sampleAdequate": false,
+        "dataStatus": "insufficient_sample",
+        "coverage": {
+          "classifiableShare": 0.6,
+          "freshSnapshotPools": 3,
+          "lpEventsSyncedPools": 4,
+          "lpEventsSyncedShare": 0.8,
+          "ohlcvSyncedPools": 0,
+          "ohlcvSyncedShare": 0
+        },
+        "activityRateCi95": {
+          "lowPct": 20.77,
+          "highPct": 93.85,
+          "confidence": 0.95
+        },
+        "cohorts": [
+          {
+            "cohort": "7dPlus",
+            "dexId": "pumpswap",
+            "minAgeDays": 7,
+            "maxAgeDays": null,
+            "poolsWithKnownAge": 5,
+            "eligiblePools": 4,
+            "classifiablePools": 3,
+            "activePools": 2,
+            "inactivePools": 1,
+            "unclassifiablePools": 1,
+            "unclassifiableByReason": {
+              "no_snapshot": 0,
+              "snapshot_expired": 1,
+              "missing_inputs": 0,
+              "invalid_inputs": 0
+            },
+            "activityRatePct": 66.67,
+            "activityRateCi95": {
+              "lowPct": 20.77,
+              "highPct": 93.85,
+              "confidence": 0.95
+            },
+            "sampleSize": 3,
+            "sampleAdequate": false,
+            "dataStatus": "insufficient_sample",
+            "ageDays": {
+              "min": 8,
+              "max": 40,
+              "median": 30
+            },
+            "poolCreatedAt": {
+              "earliest": "2026-10-26T00:00:00.000Z",
+              "latest": "2026-11-27T00:00:00.000Z"
+            },
+            "snapshotObservedAt": {
+              "earliest": "2026-12-04T19:00:00.000Z",
+              "latest": "2026-12-04T23:30:00.000Z"
+            },
+            "medianSnapshotAgeMinutes": 60,
+            "usedEarlierSnapshot": 1,
+            "coverage": {
+              "classifiableShare": 0.75,
+              "lpEventsSyncedPools": 3,
+              "ohlcvSyncedPools": 0
+            },
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "warning",
+                "message": "7dPlus · pumpswap: rate rests on 3 classifiable pools (< 30); 95% CI 20.77–93.85%. Indicative only."
+              },
+              {
+                "code": "LOW_CLASSIFIABLE_SHARE",
+                "severity": "warning",
+                "message": "7dPlus · pumpswap: only 75.0% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+              },
+              {
+                "code": "USED_EARLIER_SNAPSHOTS",
+                "severity": "info",
+                "message": "7dPlus · pumpswap: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+              }
+            ]
+          },
+          {
+            "cohort": "30dPlus",
+            "dexId": "pumpswap",
+            "minAgeDays": 30,
+            "maxAgeDays": null,
+            "poolsWithKnownAge": 5,
+            "eligiblePools": 2,
+            "classifiablePools": 2,
+            "activePools": 1,
+            "inactivePools": 1,
+            "unclassifiablePools": 0,
+            "unclassifiableByReason": {
+              "no_snapshot": 0,
+              "snapshot_expired": 0,
+              "missing_inputs": 0,
+              "invalid_inputs": 0
+            },
+            "activityRatePct": 50,
+            "activityRateCi95": {
+              "lowPct": 9.45,
+              "highPct": 90.55,
+              "confidence": 0.95
+            },
+            "sampleSize": 2,
+            "sampleAdequate": false,
+            "dataStatus": "insufficient_sample",
+            "ageDays": {
+              "min": 30,
+              "max": 40,
+              "median": 35
+            },
+            "poolCreatedAt": {
+              "earliest": "2026-10-26T00:00:00.000Z",
+              "latest": "2026-11-05T00:00:00.000Z"
+            },
+            "snapshotObservedAt": {
+              "earliest": "2026-12-04T23:00:00.000Z",
+              "latest": "2026-12-04T23:30:00.000Z"
+            },
+            "medianSnapshotAgeMinutes": 45,
+            "usedEarlierSnapshot": 0,
+            "coverage": {
+              "classifiableShare": 1,
+              "lpEventsSyncedPools": 2,
+              "ohlcvSyncedPools": 0
+            },
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "warning",
+                "message": "30dPlus · pumpswap: rate rests on 2 classifiable pools (< 30); 95% CI 9.45–90.55%. Indicative only."
+              },
+              {
+                "code": "AGES_NEAR_THRESHOLD",
+                "severity": "info",
+                "message": "30dPlus · pumpswap: every pool is 30–40 days old, so this cohort says nothing about pools much older than 30 days."
+              }
+            ]
+          },
+          {
+            "cohort": "7to30d",
+            "dexId": "pumpswap",
+            "minAgeDays": 7,
+            "maxAgeDays": 30,
+            "poolsWithKnownAge": 5,
+            "eligiblePools": 2,
+            "classifiablePools": 1,
+            "activePools": 1,
+            "inactivePools": 0,
+            "unclassifiablePools": 1,
+            "unclassifiableByReason": {
+              "no_snapshot": 0,
+              "snapshot_expired": 1,
+              "missing_inputs": 0,
+              "invalid_inputs": 0
+            },
+            "activityRatePct": 100,
+            "activityRateCi95": {
+              "lowPct": 20.65,
+              "highPct": 100,
+              "confidence": 0.95
+            },
+            "sampleSize": 1,
+            "sampleAdequate": false,
+            "dataStatus": "insufficient_sample",
+            "ageDays": {
+              "min": 8,
+              "max": 30,
+              "median": 19
+            },
+            "poolCreatedAt": {
+              "earliest": "2026-11-05T00:01:00.000Z",
+              "latest": "2026-11-27T00:00:00.000Z"
+            },
+            "snapshotObservedAt": {
+              "earliest": "2026-12-04T19:00:00.000Z",
+              "latest": "2026-12-04T19:00:00.000Z"
+            },
+            "medianSnapshotAgeMinutes": 300,
+            "usedEarlierSnapshot": 1,
+            "coverage": {
+              "classifiableShare": 0.5,
+              "lpEventsSyncedPools": 1,
+              "ohlcvSyncedPools": 0
+            },
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "warning",
+                "message": "7to30d · pumpswap: rate rests on 1 classifiable pools (< 30); 95% CI 20.65–100%. Indicative only."
+              },
+              {
+                "code": "LOW_CLASSIFIABLE_SHARE",
+                "severity": "warning",
+                "message": "7to30d · pumpswap: only 50.0% of eligible pools are classifiable (1 snapshot_expired); the rate may not represent the cohort."
+              },
+              {
+                "code": "STALE_DECIDING_SNAPSHOTS",
+                "severity": "warning",
+                "message": "7to30d · pumpswap: median deciding snapshot is 300 min old (> 240)."
+              },
+              {
+                "code": "USED_EARLIER_SNAPSHOTS",
+                "severity": "info",
+                "message": "7to30d · pumpswap: 1 pool(s) classified from an earlier snapshot because the newest was incomplete."
+              }
+            ]
+          }
+        ],
+        "lpFlow": [
+          {
+            "window": "observed",
+            "dexId": "pumpswap",
+            "poolsInScope": 5,
+            "maturePools": 5,
+            "coveredPools": 4,
+            "coveredWithEvents": 3,
+            "coveredZeroEvents": 1,
+            "coverageShare": 0.8,
+            "dataStatus": "insufficient_coverage",
+            "notCoveredByReason": {
+              "not_mature": 0,
+              "unknown_creation_time": 0,
+              "dex_unsupported": 0,
+              "never_synced": 1,
+              "synced_before_window_end": 0,
+              "before_history_floor": 0
+            },
+            "totals": {
+              "adds": {
+                "count": 2,
+                "usd": "1050"
+              },
+              "removes": {
+                "count": 2,
+                "usd": "600"
+              },
+              "netUsd": "450",
+              "eventCount": 4,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 1,
+                "excluded": 0,
+                "statedUsd": "1000100",
+                "effectiveUsd": "200"
+              },
+              "usdComplete": true
+            },
+            "poolsNetPositive": 2,
+            "poolsNetNegative": 1,
+            "poolsNetZero": 1,
+            "medianNetUsd": "25",
+            "diagnostics": [
+              {
+                "code": "PARTIAL_COVERAGE",
+                "severity": "info",
+                "message": "observed · pumpswap: totals cover 4 of 5 eligible pools (80.0%); uncovered: 1 never_synced."
+              },
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "observed · pumpswap: 4 covered pools (< 30); describe, don't generalise."
+              },
+              {
+                "code": "GENUINE_ZERO_EVENTS",
+                "severity": "info",
+                "message": "observed · pumpswap: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+              },
+              {
+                "code": "SUSPECT_PRICING_ADJUSTED",
+                "severity": "warning",
+                "message": "observed · pumpswap: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+              },
+              {
+                "code": "UNEQUAL_WINDOWS",
+                "severity": "info",
+                "message": "observed · pumpswap: each pool is observed over a different span; compare first7d/first30d for like-for-like windows."
+              }
+            ]
+          },
+          {
+            "window": "first7d",
+            "dexId": "pumpswap",
+            "poolsInScope": 5,
+            "maturePools": 4,
+            "coveredPools": 3,
+            "coveredWithEvents": 2,
+            "coveredZeroEvents": 1,
+            "coverageShare": 0.75,
+            "dataStatus": "insufficient_coverage",
+            "notCoveredByReason": {
+              "not_mature": 1,
+              "unknown_creation_time": 0,
+              "dex_unsupported": 0,
+              "never_synced": 1,
+              "synced_before_window_end": 0,
+              "before_history_floor": 0
+            },
+            "totals": {
+              "adds": {
+                "count": 1,
+                "usd": "1000"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "200"
+              },
+              "netUsd": "800",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 1,
+                "excluded": 0,
+                "statedUsd": "1000100",
+                "effectiveUsd": "200"
+              },
+              "usdComplete": true
+            },
+            "poolsNetPositive": 1,
+            "poolsNetNegative": 1,
+            "poolsNetZero": 1,
+            "medianNetUsd": "0",
+            "diagnostics": [
+              {
+                "code": "PARTIAL_COVERAGE",
+                "severity": "info",
+                "message": "first7d · pumpswap: totals cover 3 of 4 eligible pools (75.0%); uncovered: 1 never_synced."
+              },
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "first7d · pumpswap: 3 covered pools (< 30); describe, don't generalise."
+              },
+              {
+                "code": "GENUINE_ZERO_EVENTS",
+                "severity": "info",
+                "message": "first7d · pumpswap: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+              },
+              {
+                "code": "SUSPECT_PRICING_ADJUSTED",
+                "severity": "warning",
+                "message": "first7d · pumpswap: 1 event(s) failed a price check (provider stated $1000100.00); 1 repriced to $200.00. See pricingAdjustments."
+              }
+            ]
+          },
+          {
+            "window": "first30d",
+            "dexId": "pumpswap",
+            "poolsInScope": 5,
+            "maturePools": 2,
+            "coveredPools": 2,
+            "coveredWithEvents": 1,
+            "coveredZeroEvents": 1,
+            "coverageShare": 1,
+            "dataStatus": "insufficient_coverage",
+            "notCoveredByReason": {
+              "not_mature": 3,
+              "unknown_creation_time": 0,
+              "dex_unsupported": 0,
+              "never_synced": 0,
+              "synced_before_window_end": 0,
+              "before_history_floor": 0
+            },
+            "totals": {
+              "adds": {
+                "count": 1,
+                "usd": "1000"
+              },
+              "removes": {
+                "count": 1,
+                "usd": "400"
+              },
+              "netUsd": "600",
+              "eventCount": 2,
+              "unpricedEvents": 0,
+              "priceAdjustments": {
+                "repriced": 0,
+                "excluded": 0,
+                "statedUsd": "0",
+                "effectiveUsd": "0"
+              },
+              "usdComplete": true
+            },
+            "poolsNetPositive": 1,
+            "poolsNetNegative": 0,
+            "poolsNetZero": 1,
+            "medianNetUsd": "300",
+            "diagnostics": [
+              {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "first30d · pumpswap: 2 covered pools (< 30); describe, don't generalise."
+              },
+              {
+                "code": "GENUINE_ZERO_EVENTS",
+                "severity": "info",
+                "message": "first30d · pumpswap: 1 covered pool(s) had no LP events in the window — fully ingested, so these are real zeros, not gaps."
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "comparisons": [
+      {
+        "dexA": "meteora-damm-v2",
+        "dexB": "pumpswap",
+        "scope": "allPools",
+        "rateAPct": 66.67,
+        "rateBPct": 66.67,
+        "sampleSizeA": 3,
+        "sampleSizeB": 3,
+        "differencePct": 0,
+        "differenceCi95": {
+          "lowPct": -53.35,
+          "highPct": 53.35
+        },
+        "verdict": "insufficient_data",
+        "summary": "In all tracked pools, not enough classifiable pools to compare (need 30 each): meteora-damm-v2 66.67% (n=3) vs pumpswap 66.67% (n=3); difference 0 pp, 95% CI -53.35 to 53.35 pp."
+      },
+      {
+        "dexA": "meteora-damm-v2",
+        "dexB": "pumpswap",
+        "scope": "7dPlus",
+        "rateAPct": 50,
+        "rateBPct": 66.67,
+        "sampleSizeA": 2,
+        "sampleSizeB": 3,
+        "differencePct": -16.67,
+        "differenceCi95": {
+          "lowPct": -65.48,
+          "highPct": 44.58
+        },
+        "verdict": "insufficient_data",
+        "summary": "In the 7dPlus cohort, not enough classifiable pools to compare (need 30 each): meteora-damm-v2 50% (n=2) vs pumpswap 66.67% (n=3); difference -16.67 pp, 95% CI -65.48 to 44.58 pp."
+      },
+      {
+        "dexA": "meteora-damm-v2",
+        "dexB": "pumpswap",
+        "scope": "30dPlus",
+        "rateAPct": 100,
+        "rateBPct": 50,
+        "sampleSizeA": 1,
+        "sampleSizeB": 2,
+        "differencePct": 50,
+        "differenceCi95": {
+          "lowPct": -39.1,
+          "highPct": 90.55
+        },
+        "verdict": "insufficient_data",
+        "summary": "In the 30dPlus cohort, not enough classifiable pools to compare (need 30 each): meteora-damm-v2 100% (n=1) vs pumpswap 50% (n=2); difference 50 pp, 95% CI -39.1 to 90.55 pp."
+      },
+      {
+        "dexA": "meteora-damm-v2",
+        "dexB": "pumpswap",
+        "scope": "7to30d",
+        "rateAPct": 0,
+        "rateBPct": 100,
+        "sampleSizeA": 1,
+        "sampleSizeB": 1,
+        "differencePct": -100,
+        "differenceCi95": {
+          "lowPct": -100,
+          "highPct": 12.21
+        },
+        "verdict": "insufficient_data",
+        "summary": "In the 7to30d cohort, not enough classifiable pools to compare (need 30 each): meteora-damm-v2 0% (n=1) vs pumpswap 100% (n=1); difference -100 pp, 95% CI -100 to 12.21 pp."
+      }
+    ],
+    "coverageNote": "LP event flows are computed only for DEXs with validated Liquidity Events endpoint coverage (PumpSwap and Meteora DAMM v2) and only over pools whose event history is fully ingested. Comparisons give a verdict only when both samples have at least 30 classifiable pools and the 95% interval of the difference excludes zero; they describe the tracked sample, not each DEX as a whole.",
+    "asOf": "2026-12-05T00:00:00.000Z"
+  },
+  "readiness": {
+    "network": "solana_golden_fixture",
+    "ageProfiles": [
+      {
+        "dexId": null,
+        "totalPools": 8,
+        "unknownAgePools": 1,
+        "aged7dPlus": 6,
+        "aged30dPlus": 3,
+        "oldestCreatedAt": "2026-10-21T00:00:00.000Z",
+        "newestCreatedAt": "2026-12-03T00:00:00.000Z",
+        "aged30dPlusAgeRangeDays": {
+          "min": 30,
+          "max": 45
+        },
+        "buckets": [
+          {
+            "key": "lt1d",
+            "label": "<1d",
+            "minDays": 0,
+            "maxDays": 1,
+            "pools": 0
+          },
+          {
+            "key": "1to7d",
+            "label": "1–7d",
+            "minDays": 1,
+            "maxDays": 7,
+            "pools": 1
+          },
+          {
+            "key": "7to30d",
+            "label": "7–30d",
+            "minDays": 7,
+            "maxDays": 30,
+            "pools": 3
+          },
+          {
+            "key": "30to90d",
+            "label": "30–90d",
+            "minDays": 30,
+            "maxDays": 90,
+            "pools": 3
+          },
+          {
+            "key": "90dPlus",
+            "label": "90d+",
+            "minDays": 90,
+            "maxDays": null,
+            "pools": 0
+          },
+          {
+            "key": "unknown",
+            "label": "unknown",
+            "minDays": null,
+            "maxDays": null,
+            "pools": 1
+          }
+        ]
+      },
+      {
+        "dexId": "meteora-damm-v2",
+        "totalPools": 3,
+        "unknownAgePools": 1,
+        "aged7dPlus": 2,
+        "aged30dPlus": 1,
+        "oldestCreatedAt": "2026-10-21T00:00:00.000Z",
+        "newestCreatedAt": "2026-11-25T00:00:00.000Z",
+        "aged30dPlusAgeRangeDays": {
+          "min": 45,
+          "max": 45
+        },
+        "buckets": [
+          {
+            "key": "lt1d",
+            "label": "<1d",
+            "minDays": 0,
+            "maxDays": 1,
+            "pools": 0
+          },
+          {
+            "key": "1to7d",
+            "label": "1–7d",
+            "minDays": 1,
+            "maxDays": 7,
+            "pools": 0
+          },
+          {
+            "key": "7to30d",
+            "label": "7–30d",
+            "minDays": 7,
+            "maxDays": 30,
+            "pools": 1
+          },
+          {
+            "key": "30to90d",
+            "label": "30–90d",
+            "minDays": 30,
+            "maxDays": 90,
+            "pools": 1
+          },
+          {
+            "key": "90dPlus",
+            "label": "90d+",
+            "minDays": 90,
+            "maxDays": null,
+            "pools": 0
+          },
+          {
+            "key": "unknown",
+            "label": "unknown",
+            "minDays": null,
+            "maxDays": null,
+            "pools": 1
+          }
+        ]
+      },
+      {
+        "dexId": "pumpswap",
+        "totalPools": 5,
+        "unknownAgePools": 0,
+        "aged7dPlus": 4,
+        "aged30dPlus": 2,
+        "oldestCreatedAt": "2026-10-26T00:00:00.000Z",
+        "newestCreatedAt": "2026-12-03T00:00:00.000Z",
+        "aged30dPlusAgeRangeDays": {
+          "min": 30,
+          "max": 40
+        },
+        "buckets": [
+          {
+            "key": "lt1d",
+            "label": "<1d",
+            "minDays": 0,
+            "maxDays": 1,
+            "pools": 0
+          },
+          {
+            "key": "1to7d",
+            "label": "1–7d",
+            "minDays": 1,
+            "maxDays": 7,
+            "pools": 1
+          },
+          {
+            "key": "7to30d",
+            "label": "7–30d",
+            "minDays": 7,
+            "maxDays": 30,
+            "pools": 2
+          },
+          {
+            "key": "30to90d",
+            "label": "30–90d",
+            "minDays": 30,
+            "maxDays": 90,
+            "pools": 2
+          },
+          {
+            "key": "90dPlus",
+            "label": "90d+",
+            "minDays": 90,
+            "maxDays": null,
+            "pools": 0
+          },
+          {
+            "key": "unknown",
+            "label": "unknown",
+            "minDays": null,
+            "maxDays": null,
+            "pools": 0
+          }
+        ]
+      }
+    ],
+    "snapshotPolicy": {
+      "staleAfterMinutes": 240,
+      "expiredAfterMinutes": 1440
+    },
+    "snapshotFreshness": [
+      {
+        "dexId": null,
+        "totalPools": 8,
+        "fresh": 5,
+        "stale": 1,
+        "expired": 1,
+        "missing": 1,
+        "incompleteLatestSnapshot": 1,
+        "medianSnapshotsPerPool": 1,
+        "oldestLatestSnapshotAt": "2026-12-03T23:00:00.000Z",
+        "newestLatestSnapshotAt": "2026-12-04T23:50:00.000Z"
+      },
+      {
+        "dexId": "meteora-damm-v2",
+        "totalPools": 3,
+        "fresh": 2,
+        "stale": 1,
+        "expired": 0,
+        "missing": 0,
+        "incompleteLatestSnapshot": 0,
+        "medianSnapshotsPerPool": 1,
+        "oldestLatestSnapshotAt": "2026-12-04T19:00:00.000Z",
+        "newestLatestSnapshotAt": "2026-12-04T23:30:00.000Z"
+      },
+      {
+        "dexId": "pumpswap",
+        "totalPools": 5,
+        "fresh": 3,
+        "stale": 0,
+        "expired": 1,
+        "missing": 1,
+        "incompleteLatestSnapshot": 1,
+        "medianSnapshotsPerPool": 1,
+        "oldestLatestSnapshotAt": "2026-12-03T23:00:00.000Z",
+        "newestLatestSnapshotAt": "2026-12-04T23:50:00.000Z"
+      }
+    ],
+    "snapshotIssues": [
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP5Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "status": "missing",
+        "latestObservedAt": null,
+        "ageMinutes": null,
+        "missingFields": []
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP3Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "status": "expired",
+        "latestObservedAt": "2026-12-03T23:00:00.000Z",
+        "ageMinutes": 1500,
+        "missingFields": []
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureM2Poolxxxxxxxx",
+        "dexId": "meteora-damm-v2",
+        "status": "stale",
+        "latestObservedAt": "2026-12-04T19:00:00.000Z",
+        "ageMinutes": 300,
+        "missingFields": []
+      },
+      {
+        "poolAddress": "FixturesolanagoldenfixtureP4Poolxxxxxxxx",
+        "dexId": "pumpswap",
+        "status": "fresh",
+        "latestObservedAt": "2026-12-04T23:50:00.000Z",
+        "ageMinutes": 10,
+        "missingFields": [
+          "volume24hUsd"
+        ]
+      }
+    ],
+    "snapshotIssuesTruncated": false,
+    "coverage": [
+      {
+        "dexId": "meteora-damm-v2",
+        "supportsLiquidityEvents": true,
+        "totalPools": 3,
+        "events": {
+          "syncedPools": 2,
+          "poolsWithEvents": 2,
+          "syncedShare": 0.6667,
+          "eventCount": 3,
+          "adds": 2,
+          "removes": 1,
+          "earliestEventAt": "2026-10-24T00:00:00.000Z",
+          "latestEventAt": "2026-11-26T00:00:00.000Z"
+        },
+        "ohlcv": {
+          "syncedPools": 0,
+          "poolsWithCandles": 0,
+          "syncedShare": 0,
+          "dailyCandles": 0,
+          "missingDailyCandles": 0,
+          "earliestCandleAt": null,
+          "latestCandleAt": null
+        }
+      },
+      {
+        "dexId": "pumpswap",
+        "supportsLiquidityEvents": true,
+        "totalPools": 5,
+        "events": {
+          "syncedPools": 4,
+          "poolsWithEvents": 3,
+          "syncedShare": 0.8,
+          "eventCount": 4,
+          "adds": 2,
+          "removes": 2,
+          "earliestEventAt": "2026-10-27T00:00:00.000Z",
+          "latestEventAt": "2026-12-03T01:00:00.000Z"
+        },
+        "ohlcv": {
+          "syncedPools": 0,
+          "poolsWithCandles": 0,
+          "syncedShare": 0,
+          "dailyCandles": 0,
+          "missingDailyCandles": 0,
+          "earliestCandleAt": null,
+          "latestCandleAt": null
+        }
+      }
+    ],
+    "warnings": [
+      {
+        "code": "AGE_BUCKETS_EMPTY",
+        "severity": "warning",
+        "message": "No pools in age bucket(s) <1d, 90d+. The age profile reflects which discovery windows were run, not the market's age distribution."
+      },
+      {
+        "code": "UNKNOWN_POOL_AGE",
+        "severity": "warning",
+        "message": "1 pool(s) have no creation time and are excluded from age cohorts."
+      },
+      {
+        "code": "SMALL_COHORT",
+        "severity": "warning",
+        "message": "meteora-damm-v2: only 2 pools aged 7d+ (< 30); rates for this cohort are indicative only."
+      },
+      {
+        "code": "SMALL_COHORT",
+        "severity": "warning",
+        "message": "meteora-damm-v2: only 1 pools aged 30d+ (< 30); rates for this cohort are indicative only."
+      },
+      {
+        "code": "SMALL_COHORT",
+        "severity": "warning",
+        "message": "pumpswap: only 4 pools aged 7d+ (< 30); rates for this cohort are indicative only."
+      },
+      {
+        "code": "SMALL_COHORT",
+        "severity": "warning",
+        "message": "pumpswap: only 2 pools aged 30d+ (< 30); rates for this cohort are indicative only."
+      },
+      {
+        "code": "SNAPSHOTS_EXPIRED_OR_MISSING",
+        "severity": "critical",
+        "message": "2 of 8 pools have no snapshot from the last 24h; their activity cannot be classified as of now."
+      },
+      {
+        "code": "SHALLOW_SNAPSHOT_HISTORY",
+        "severity": "info",
+        "message": "Median 1 snapshot(s) per pool: activity is a single point-in-time reading, not a trend."
+      },
+      {
+        "code": "LOW_OHLCV_COVERAGE",
+        "severity": "info",
+        "message": "meteora-damm-v2: daily OHLCV synced for 0 of 3 pools (0.0%)."
+      },
+      {
+        "code": "LOW_OHLCV_COVERAGE",
+        "severity": "info",
+        "message": "pumpswap: daily OHLCV synced for 0 of 5 pools (0.0%)."
+      }
+    ],
+    "asOf": "2026-12-05T00:00:00.000Z"
+  }
+}

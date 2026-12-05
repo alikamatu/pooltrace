@@ -1,0 +1,161 @@
+import 'reflect-metadata';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import {
+  ApiErrorEnvelopeSchema,
+  CohortActivityResponseSchema,
+  CohortAnalyticsResponseSchema,
+  DataReadinessResponseSchema,
+  DexComparisonResponseSchema,
+  LiquidityFlowResponseSchema,
+  OverviewResponseSchema,
+  PoolActivityResponseSchema,
+  PoolDetailDtoSchema,
+} from '@pooltrace/contracts';
+import { PrismaClient } from '@prisma/client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../../../app.module';
+import { ApiHttpExceptionFilter } from '../../../common/filters/http-exception.filter';
+
+const envPath = resolve(process.cwd(), '../../.env');
+if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(envPath);
+}
+
+describe('Analytics HTTP API (live PostgreSQL)', () => {
+  const prisma = new PrismaClient();
+  let app: INestApplication | null = null;
+  let base = '';
+  let poolAddress = '';
+
+  beforeAll(async () => {
+    try {
+      const pool = await prisma.pool.findFirst({ where: { networkId: 'solana' }, select: { address: true } });
+      if (!pool) return;
+      poolAddress = pool.address;
+      app = await NestFactory.create(AppModule, { logger: false });
+      app.setGlobalPrefix('api/v1');
+      app.useGlobalFilters(new ApiHttpExceptionFilter());
+      await app.listen(0, '127.0.0.1');
+      base = `${(await app.getUrl()).replace('[::1]', '127.0.0.1')}/api/v1`;
+    } catch {
+      app = null;
+    }
+  }, 60_000);
+
+  afterAll(async () => {
+    await app?.close();
+    await prisma.$disconnect();
+  });
+
+  const get = async (path: string) => {
+    const res = await fetch(base + path);
+    return { status: res.status, body: (await res.json()) as any };
+  };
+
+  it('GET /overview returns the extended overview, consistent with its own cohort cells', async () => {
+    if (!app) return;
+    const { status, body } = await get('/overview');
+    expect(status).toBe(200);
+    const o = OverviewResponseSchema.parse(body);
+    expect(o.activityRate7dPlus).toBe(o.cohorts.find((c) => c.cohort === '7dPlus')!.activityRatePct);
+    expect(o.activityRate30dPlus).toBe(o.cohorts.find((c) => c.cohort === '30dPlus')!.activityRatePct);
+    expect(o.activePools).toBe(o.activity.active);
+    expect(o.trackedPools).toBe(o.activity.totalPools);
+    expect(o.lpEventFlow.eventCount).toBe(o.lpFlowCoverage.totals.eventCount);
+    expect(o.thresholdsSource).toBe('config');
+  });
+
+  it('GET /analytics/cohorts covers all three cohorts, with detail and per-DEX breakdown', async () => {
+    if (!app) return;
+    for (const age of ['7d', '30d', '7to30d']) {
+      const { status, body } = await get(`/analytics/cohorts?age=${age}`);
+      expect(status).toBe(200);
+      const c = CohortAnalyticsResponseSchema.parse(body);
+      expect(c.totalPools).toBe(c.detail.eligiblePools);
+      expect(c.activityRate).toBe(c.detail.activityRatePct);
+      expect(c.byDex.length).toBeGreaterThan(0);
+      expect(c.byDex.reduce((n, d) => n + d.eligiblePools, 0)).toBe(c.detail.eligiblePools);
+    }
+    const single = CohortAnalyticsResponseSchema.parse((await get('/analytics/cohorts?age=7d&dex=pumpswap')).body);
+    expect(single).toMatchObject({ dex: 'pumpswap', byDex: [] });
+  });
+
+  it('GET /analytics/cohort-activity agrees with /analytics/cohorts', async () => {
+    if (!app) return;
+    const all = CohortActivityResponseSchema.parse((await get('/analytics/cohort-activity')).body);
+    const one = CohortAnalyticsResponseSchema.parse((await get('/analytics/cohorts?age=30d&dex=meteora-damm-v2')).body);
+    const cell = all.cells.find((c) => c.cohort === '30dPlus' && c.dexId === 'meteora-damm-v2')!;
+    expect(one.detail).toEqual(cell);
+  });
+
+  it('GET /analytics/dex-comparison returns per-DEX samples, cohorts, flows and pairwise verdicts', async () => {
+    if (!app) return;
+    const { status, body } = await get('/analytics/dex-comparison');
+    expect(status).toBe(200);
+    const r = DexComparisonResponseSchema.parse(body);
+    expect(r.dexes.every((d) => d.totalPools > 0)).toBe(true);
+    for (const d of r.dexes) {
+      expect(d.cohorts.map((c) => c.cohort)).toEqual(['7dPlus', '30dPlus', '7to30d']);
+      expect(d.sampleSize).toBe(d.classifiablePools);
+      if (d.supportsLiquidityEvents) expect(d.lpFlow.map((f) => f.window)).toEqual(['observed', 'first7d', 'first30d']);
+    }
+    expect(r.comparisons.map((c) => c.scope)).toEqual(['allPools', '7dPlus', '30dPlus', '7to30d']);
+    const withEmpty = DexComparisonResponseSchema.parse((await get('/analytics/dex-comparison?includeEmpty=true')).body);
+    expect(withEmpty.dexes.length).toBeGreaterThanOrEqual(r.dexes.length);
+  });
+
+  it('GET /pools/:network/:address includes the analytics summary', async () => {
+    if (!app) return;
+    const { status, body } = await get(`/pools/solana/${poolAddress}`);
+    expect(status).toBe(200);
+    const p = PoolDetailDtoSchema.parse(body);
+    expect(p.analytics.lpFlow.map((w) => w.window)).toEqual(['observed', 'first7d', 'first30d']);
+    expect(p.analytics.snapshot.snapshotCount).toBe(p.counts.snapshots);
+    expect(p.analytics.coverage.dailyCandles).toBe(p.counts.ohlcvCandles);
+  });
+
+  it('paginates per-pool lists without changing the summaries', async () => {
+    if (!app) return;
+    const p1 = PoolActivityResponseSchema.parse((await get('/analytics/pool-activity?limit=10&page=1')).body);
+    const p2 = PoolActivityResponseSchema.parse((await get('/analytics/pool-activity?limit=10&page=2')).body);
+    expect(p1.pools).toHaveLength(Math.min(10, p1.summary.totalPools));
+    expect(p1.pagination).toMatchObject({ page: 1, limit: 10, total: p1.summary.totalPools });
+    expect(p2.summary).toEqual(p1.summary);
+    expect(p1.pools.map((x) => x.poolAddress)).not.toEqual(p2.pools.map((x) => x.poolAddress));
+
+    const flow = LiquidityFlowResponseSchema.parse((await get('/analytics/liquidity-flow?limit=5&sort=grossRemovalsUsd&order=desc&outcome=events')).body);
+    expect(flow.pools.length).toBeLessThanOrEqual(5);
+    const removals = flow.pools.map((x) => Number(x.windows.find((w) => w.window === 'observed')!.amounts!.removes.usd));
+    expect([...removals].sort((a, b) => b - a)).toEqual(removals);
+  });
+
+  it('GET /analytics/data-readiness validates scope too', async () => {
+    if (!app) return;
+    expect(DataReadinessResponseSchema.safeParse((await get('/analytics/data-readiness')).body).success).toBe(true);
+    expect((await get('/analytics/data-readiness?network=nosuchnet')).status).toBe(404);
+  });
+
+  it.each([
+    ['/analytics/cohorts?age=99d', 400],
+    ['/analytics/cohorts?activeMinReserveUsd=-5', 400],
+    ['/analytics/pool-activity?limit=0', 400],
+    ['/analytics/pool-activity?limit=500', 400],
+    ['/analytics/liquidity-flow?sort=bogus', 400],
+    ['/overview?asOf=not-a-date', 400],
+    ['/overview?asOf=2999-01-01T00:00:00Z', 400],
+    ['/overview?network=nosuchnet', 404],
+    ['/analytics/cohorts?dex=nosuchdex', 404],
+    ['/analytics/liquidity-flow?dex=nosuchdex', 404],
+    ['/pools/solana/NoSuchPoolAddress111111111111111111111111', 404],
+  ])('%s → %i with the standard error envelope', async (path, code) => {
+    if (!app) return;
+    const { status, body } = await get(path);
+    expect(status).toBe(code);
+    const env = ApiErrorEnvelopeSchema.parse(body);
+    expect(env.statusCode).toBe(code);
+    expect(env.path).toContain(path.split('?')[0]);
+  });
+});

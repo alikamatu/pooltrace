@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/database/prisma.service';
 import { sanitizeErrorMessage } from '../../common/filters/http-exception.filter';
+import { LP_EVENT_HISTORY_FLOOR_UTC } from '../../common/utils/lp-event-history';
 import { extractNextCursor } from '../../common/utils/pagination';
 import { recordSkippedRun } from '../../common/utils/ingestion-outcome';
 import { ingestionResourceLock } from '../../common/utils/resource-lock';
@@ -12,8 +13,6 @@ import {
 import { CoinGeckoConfig } from '../../integrations/coingecko/coingecko.config';
 import { mapCoinGeckoLiquidityEvent } from '../../integrations/coingecko/mappers/coingecko.mappers';
 
-/** Documented CoinGecko Solana LP-event history start floor (Section 6). */
-const LP_EVENT_HISTORY_FLOOR_UTC = new Date('2026-05-01T00:00:00.000Z');
 
 export interface PoolEventSyncOptions {
   perPage?: number;

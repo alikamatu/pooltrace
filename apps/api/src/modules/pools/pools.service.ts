@@ -2,6 +2,8 @@ import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config';
 import type {
   ActiveThresholds,
+  PoolActivityDetail,
+  PoolAnalyticsSummary,
   PoolCompositionDto,
   PoolDetailDto,
   PoolListQuery,
@@ -10,13 +12,24 @@ import type {
   PoolSummaryDto,
 } from '@pooltrace/contracts';
 import type { Prisma } from '@prisma/client';
+import { AnalyticsRepository } from '../analytics/repositories/analytics.repository';
+import { FLOW_WINDOWS } from '../analytics/calculations/liquidity-flow';
+import { defaultFreshnessPolicy } from '../analytics/calculations/readiness';
+import { buildPoolAnalytics } from './pool-analytics';
 import type { AppEnvConfig } from '../../common/config/env.config';
 import { PrismaService } from '../../common/database/prisma.service';
 import {
-  classifyPoolActivity,
   computePoolAgeDays,
   computeTransactions24h,
 } from '../../common/utils/activity-classifier';
+import {
+  classifyFromSnapshots,
+  type SnapshotCandidate,
+} from '../analytics/calculations/activity-classification';
+import {
+  snapshotMaxAgeFromConfig,
+  thresholdsFromConfig,
+} from '../analytics/services/activity-thresholds.service';
 import { CoinGeckoApiError } from '../../integrations/coingecko/coingecko.client';
 import {
   extractPoolCompositionFromPayload,
@@ -48,20 +61,65 @@ export class PoolsService {
     @Optional()
     @Inject(PoolDetailSyncService)
     private readonly poolDetailSyncService?: PoolDetailSyncService,
-  ) {}
+  ) {
+    this.analyticsRepo = new AnalyticsRepository(prisma);
+  }
+
+  /** Query layer shared with analytics (needs only Prisma). */
+  private readonly analyticsRepo: AnalyticsRepository;
 
   getActiveThresholds(): ActiveThresholds {
-    return {
-      reserveUsd: this.configService.get('ACTIVE_MIN_RESERVE_USD', {
-        infer: true,
-      }),
-      volume24hUsd: this.configService.get('ACTIVE_MIN_VOLUME_24H_USD', {
-        infer: true,
-      }),
-      transactions24h: this.configService.get('ACTIVE_MIN_TRANSACTIONS_24H', {
-        infer: true,
-      }),
-    };
+    return thresholdsFromConfig(this.configService);
+  }
+
+  /**
+   * Classifies pools from their latest valid snapshot (same rules as
+   * analytics): only snapshots from the last 24h are eligible, and the newest
+   * one with all inputs present wins.
+   */
+  private async classifyPoolIds(
+    pools: Array<{ id: string; latestObservedAt: Date | null }>,
+    thresholds: ActiveThresholds,
+    asOf: Date,
+  ): Promise<Map<string, PoolActivityDetail>> {
+    const maxAge = snapshotMaxAgeFromConfig(this.configService);
+    const since = new Date(asOf.getTime() - maxAge * 60_000);
+    const snapshots = pools.length
+      ? await this.prisma.poolSnapshot.findMany({
+          where: {
+            poolId: { in: pools.map((p) => p.id) },
+            observedAt: { gte: since, lte: asOf },
+          },
+          orderBy: { observedAt: 'desc' },
+          select: {
+            poolId: true,
+            observedAt: true,
+            reserveUsd: true,
+            volume24hUsd: true,
+            buyCount24h: true,
+            sellCount24h: true,
+          },
+        })
+      : [];
+    const byPool = new Map<string, SnapshotCandidate[]>();
+    for (const snap of snapshots) {
+      const candidate: SnapshotCandidate = {
+        observedAt: snap.observedAt,
+        reserveUsd: snap.reserveUsd?.toString() ?? null,
+        volume24hUsd: snap.volume24hUsd?.toString() ?? null,
+        buyCount24h: snap.buyCount24h,
+        sellCount24h: snap.sellCount24h,
+      };
+      const list = byPool.get(snap.poolId);
+      if (list) list.push(candidate);
+      else byPool.set(snap.poolId, [candidate]);
+    }
+    return new Map(
+      pools.map((p) => [
+        p.id,
+        classifyFromSnapshots(byPool.get(p.id) ?? [], p.latestObservedAt, thresholds, asOf, maxAge),
+      ]),
+    );
   }
 
   async listPools(query: PoolListQuery): Promise<PoolListResponse> {
@@ -105,7 +163,12 @@ export class PoolsService {
       orderBy: [{ poolCreatedAt: 'desc' }, { firstSeenAt: 'desc' }],
     });
 
-    let mapped = rows.map((row) => this.mapPoolSummary(row, thresholds, now));
+    const activity = await this.classifyPoolIds(
+      rows.map((r) => ({ id: r.id, latestObservedAt: r.snapshots[0]?.observedAt ?? null })),
+      thresholds,
+      now,
+    );
+    let mapped = rows.map((row) => this.mapPoolSummary(row, activity.get(row.id)!, now));
 
     if (query.ageMinDays !== undefined) {
       mapped = mapped.filter(
@@ -208,17 +271,90 @@ export class PoolsService {
     }
 
     const composition = this.resolvePoolComposition(row.snapshots);
+    const [activity, analytics] = await Promise.all([
+      this.classifyPoolIds(
+        [{ id: row.id, latestObservedAt: row.snapshots[0]?.observedAt ?? null }],
+        this.getActiveThresholds(),
+        now,
+      ),
+      this.loadPoolAnalytics(row, now),
+    ]);
 
     return {
-      ...this.mapPoolSummary(row, this.getActiveThresholds(), now),
+      ...this.mapPoolSummary(row, activity.get(row.id)!, now),
       composition,
       counts: {
         snapshots: row._count.snapshots,
         liquidityEvents: row._count.liquidityEvents,
         ohlcvCandles: row._count.ohlcvCandles,
       },
+      analytics,
       asOf: now.toISOString(),
     };
+  }
+
+  /**
+   * Loads the facts behind a pool's analytics summary with plain Prisma
+   * queries: sync times, per-window LP totals and daily candle coverage.
+   */
+  private async loadPoolAnalytics(
+    row: {
+      id: string;
+      networkId: string;
+      address: string;
+      poolCreatedAt: Date | null;
+      eventCoverageStartAt: Date | null;
+      dex: { supportsLiquidityEvents: boolean };
+      snapshots: Array<{ observedAt: Date }>;
+      _count: { snapshots: number };
+    },
+    asOf: Date,
+  ): Promise<PoolAnalyticsSummary> {
+    const eventsKey = `pool-events:${row.networkId}:${row.address}`;
+    const ohlcvKey = `pool-ohlcv:${row.networkId}:${row.address}:day`;
+    const [states, candles, windowRows] = await Promise.all([
+      this.prisma.syncState.findMany({
+        where: { resourceKey: { in: [eventsKey, ohlcvKey] } },
+        select: { resourceKey: true, lastSuccessfulAt: true },
+      }),
+      this.prisma.poolOhlcvCandle.aggregate({
+        where: { poolId: row.id, timeframe: 'day', candleTime: { lte: asOf } },
+        _count: { _all: true },
+        _min: { candleTime: true },
+        _max: { candleTime: true },
+      }),
+      // Same priced, price-checked window totals as /analytics/liquidity-flow.
+      this.analyticsRepo.findPoolEventWindows(
+        { network: row.networkId, asOf, poolAddress: row.address },
+        FLOW_WINDOWS.map((w) => w.days),
+      ),
+    ]);
+    const syncedAt = (key: string) => {
+      const at = states.find((st) => st.resourceKey === key)?.lastSuccessfulAt ?? null;
+      return at && at.getTime() <= asOf.getTime() ? at : null;
+    };
+    const windows = windowRows
+      .filter((r) => r.poolId === row.id)
+      .map(({ poolId: _poolId, ...rest }) => rest);
+    return buildPoolAnalytics(
+      {
+        poolCreatedAt: row.poolCreatedAt,
+        eventCoverageStartAt: row.eventCoverageStartAt,
+        supportsLiquidityEvents: row.dex.supportsLiquidityEvents,
+        eventsLastSyncedAt: syncedAt(eventsKey),
+        ohlcvLastSyncedAt: syncedAt(ohlcvKey),
+        latestSnapshotAt: row.snapshots[0]?.observedAt ?? null,
+        snapshotCount: row._count.snapshots,
+        windows,
+        candles: {
+          count: candles._count._all,
+          first: candles._min.candleTime,
+          last: candles._max.candleTime,
+        },
+      },
+      asOf,
+      defaultFreshnessPolicy(this.configService.get('SNAPSHOT_REFRESH_INTERVAL_MINUTES', { infer: true })),
+    );
   }
 
   private resolvePoolComposition(
@@ -258,7 +394,7 @@ export class PoolsService {
 
   private mapPoolSummary(
     row: PoolWithRelations,
-    thresholds: ActiveThresholds,
+    activity: PoolActivityDetail,
     now: Date,
   ): PoolSummaryDto {
     const latest = row.snapshots[0] ?? null;
@@ -284,15 +420,6 @@ export class PoolsService {
       latestSnapshot?.sellCount24h,
     );
 
-    const activityStatus = classifyPoolActivity(
-      {
-        reserveUsd: latestSnapshot?.reserveUsd,
-        volume24hUsd: latestSnapshot?.volume24hUsd,
-        buyCount24h: latestSnapshot?.buyCount24h,
-        sellCount24h: latestSnapshot?.sellCount24h,
-      },
-      thresholds,
-    );
 
     return {
       id: row.id,
@@ -327,7 +454,8 @@ export class PoolsService {
       eventCoverageStartAt: row.eventCoverageStartAt?.toISOString() ?? null,
       latestSnapshot,
       transactions24h,
-      activityStatus,
+      activityStatus: activity.status,
+      activity,
     };
   }
 

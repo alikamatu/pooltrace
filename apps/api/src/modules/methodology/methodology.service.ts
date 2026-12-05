@@ -43,7 +43,7 @@ export class MethodologyService {
           title: 'Current Active-Pool Classification',
           formula: `reserve_usd >= ${thresholds.reserveUsd} AND volume_24h_usd >= ${thresholds.volume24hUsd} AND transactions_24h >= ${thresholds.transactions24h}`,
           notes:
-            'If any required input is missing or null, the pool is classified as unclassifiable and excluded from activity-rate denominators rather than marked inactive.',
+            'Thresholds are inclusive and USD values are compared as exact decimals. transactions_24h = buys_24h + sells_24h. The pool is classified from its latest valid snapshot: the newest snapshot from the last 24 hours that has every input present and non-negative (a newer incomplete snapshot does not hide an earlier complete one). With no such snapshot the pool is unclassifiable, with a reason (no_snapshot, snapshot_expired, missing_inputs, invalid_inputs), and is excluded from activity-rate denominators rather than marked inactive. Thresholds can be overridden per request (activeMinReserveUsd, activeMinVolume24hUsd, activeMinTransactions24h) for sensitivity analysis.',
         },
         {
           id: 'age-activity-rate',

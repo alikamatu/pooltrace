@@ -1,19 +1,12 @@
 import { createHash } from 'crypto';
 import type { ActiveThresholds, PoolActivityStatus } from '@pooltrace/contracts';
+import { evaluateActivityInputs } from '../../modules/analytics/calculations/activity-classification';
 
 export interface PoolActivityInputs {
   reserveUsd: string | number | null | undefined;
   volume24hUsd: string | number | null | undefined;
   buyCount24h: number | null | undefined;
   sellCount24h: number | null | undefined;
-}
-
-function toFiniteNumber(value: string | number | null | undefined): number | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /**
@@ -34,32 +27,26 @@ export function computeTransactions24h(
 }
 
 /**
- * Classifies a pool according to Section 11.1 of PoolTrace_Project_Overview.md:
- * - Missing required inputs -> 'unclassifiable' (never treated as inactive or zero)
- * - All thresholds satisfied -> 'active'
- * - Otherwise -> 'inactive'
+ * Classifies one set of inputs (Section 11.1). Thin wrapper over
+ * `evaluateActivityInputs`, which holds the single implementation: exact
+ * decimal comparison, inclusive thresholds, missing/invalid -> unclassifiable.
+ * Prefer `classifyFromSnapshots` when choosing among a pool's snapshots.
  */
 export function classifyPoolActivity(
   inputs: PoolActivityInputs,
   thresholds: ActiveThresholds,
 ): PoolActivityStatus {
-  const reserve = toFiniteNumber(inputs.reserveUsd);
-  const volume24h = toFiniteNumber(inputs.volume24hUsd);
-  const transactions24h = computeTransactions24h(
-    inputs.buyCount24h,
-    inputs.sellCount24h,
-  );
-
-  if (reserve === null || volume24h === null || transactions24h === null) {
-    return 'unclassifiable';
-  }
-
-  const isActive =
-    reserve >= thresholds.reserveUsd &&
-    volume24h >= thresholds.volume24hUsd &&
-    transactions24h >= thresholds.transactions24h;
-
-  return isActive ? 'active' : 'inactive';
+  const asText = (v: string | number | null | undefined): string | null =>
+    v === null || v === undefined ? null : String(v);
+  return evaluateActivityInputs(
+    {
+      reserveUsd: asText(inputs.reserveUsd),
+      volume24hUsd: asText(inputs.volume24hUsd),
+      buyCount24h: inputs.buyCount24h ?? null,
+      sellCount24h: inputs.sellCount24h ?? null,
+    },
+    thresholds,
+  ).status;
 }
 
 export function computePoolAgeDays(

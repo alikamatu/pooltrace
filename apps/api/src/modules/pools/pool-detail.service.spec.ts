@@ -47,6 +47,8 @@ function createConfigServiceMock(): ConfigService<AppEnvConfig, true> {
           return 1000;
         case 'ACTIVE_MIN_TRANSACTIONS_24H':
           return 5;
+        case 'SNAPSHOT_REFRESH_INTERVAL_MINUTES':
+          return 120;
         default:
           return undefined;
       }
@@ -306,13 +308,63 @@ describe('PoolsService.getPoolDetail', () => {
           },
         }),
       },
+      syncState: {
+        findMany: vi.fn().mockResolvedValue([
+          { resourceKey: 'pool-events:solana:' + target.address, lastSuccessfulAt: new Date('2026-12-04T21:30:00.000Z') },
+        ]),
+      },
+      poolOhlcvCandle: {
+        aggregate: vi.fn().mockResolvedValue({
+          _count: { _all: 2 },
+          _min: { candleTime: new Date('2026-12-01T00:00:00.000Z') },
+          _max: { candleTime: new Date('2026-12-03T00:00:00.000Z') },
+        }),
+      },
+      // Window totals from liquidity_events_priced: same for every window here —
+      // 2 priced adds, 1 remove with no USD value.
+      $queryRaw: vi.fn().mockResolvedValue(
+        [0, 7, 30].map((days) => ({
+          pool_id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', days,
+          adds: 2n, adds_usd: '150.25', removes: 1n, removes_usd: null, unpriced: 1n,
+          repriced: 0n, excluded: 0n, adjusted_stated_usd: null, adjusted_effective_usd: null,
+        })),
+      ),
+      // Snapshots inside the 24h activity window, newest first.
+      poolSnapshot: {
+        findMany: vi.fn().mockResolvedValue([
+          { poolId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', observedAt: newerObservedAt, reserveUsd: '14500.00', volume24hUsd: '50000.00', buyCount24h: 120, sellCount24h: 80 },
+          { poolId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', observedAt: detailObservedAt, reserveUsd: '14413.0594', volume24hUsd: '49000.00', buyCount24h: 110, sellCount24h: 75 },
+        ]),
+      },
     } as unknown as PrismaService;
 
+    // Pin "now" just after the fixture snapshots so they stay inside the 24h window.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-04T22:00:00.000Z'));
     const service = new PoolsService(prisma, createConfigServiceMock());
-    const detail = await service.getPoolDetail('solana', target.address);
+    const detail = await service.getPoolDetail('solana', target.address).finally(() => vi.useRealTimers());
 
     const parsed = PoolDetailDtoSchema.parse(detail);
     expect(parsed.activityStatus).toBe('active');
+    expect(parsed.analytics).toMatchObject({
+      snapshot: { status: 'fresh', snapshotCount: 2 },
+      coverage: { dailyCandles: 2, missingDailyCandles: 1, eventsLastSyncedAt: '2026-12-04T21:30:00.000Z', ohlcvLastSyncedAt: null },
+    });
+    const observed = parsed.analytics.lpFlow.find((w) => w.window === 'observed')!;
+    expect(observed).toMatchObject({
+      coverage: 'covered',
+      outcome: 'events',
+      amounts: { adds: { count: 2, usd: '150.25' }, removes: { count: 1, usd: '0' }, unpricedEvents: 1, usdComplete: false },
+    });
+    expect(parsed.analytics.flags.map((f) => f.code)).toEqual(expect.arrayContaining(['OHLCV_NOT_SYNCED', 'OHLCV_GAPS']));
+    expect(parsed.activity).toMatchObject({
+      reason: null,
+      failedCriteria: [],
+      snapshotObservedAt: newerObservedAt.toISOString(),
+      snapshotAgeMinutes: 40,
+      usedEarlierSnapshot: false,
+      inputs: { reserveUsd: '14500.00', volume24hUsd: '50000.00', transactions24h: 200 },
+    });
     expect(parsed.transactions24h).toBe(200);
     expect(parsed.counts).toEqual({
       snapshots: 2,
