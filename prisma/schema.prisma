@@ -61,6 +61,8 @@ model Pool {
   ohlcvCandles    PoolOhlcvCandle[]
 
   @@unique([networkId, address])
+  @@index([networkId, poolCreatedAt(sort: Desc)])
+  @@index([networkId, dexId])
   @@index([dexId, poolCreatedAt(sort: Desc)])
   @@map("pools")
 }
@@ -107,6 +109,7 @@ model LiquidityEvent {
 
   @@index([poolId, blockTimestamp(sort: Desc)])
   @@index([poolId, kind, blockTimestamp])
+  @@index([blockTimestamp(sort: Desc)])
   @@map("liquidity_events")
 }
 
@@ -126,6 +129,7 @@ model PoolOhlcvCandle {
 
   @@unique([poolId, timeframe, candleTime])
   @@index([poolId, timeframe, candleTime(sort: Desc)])
+  @@index([timeframe, candleTime(sort: Desc)])
   @@map("pool_ohlcv_candles")
 }
 

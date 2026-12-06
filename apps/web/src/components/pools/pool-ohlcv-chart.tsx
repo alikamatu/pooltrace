@@ -159,7 +159,7 @@ export function PoolOhlcvChart({
         </div>
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-3 border-b border-border pb-3">
+          <dl className="grid grid-cols-1 gap-2 border-b border-border pb-3 sm:grid-cols-3 sm:gap-3">
             <Summary label="Latest close" value={formatUsd(last?.close)} />
             <Summary
               label="Change over range"

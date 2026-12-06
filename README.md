@@ -403,10 +403,24 @@ pnpm sample:ohlcv        # Capture daily & hourly OHLCV fixture
 
 ## Known limitations
 
+- **Pool list scaling:** `GET /pools` filters, sorts, and paginates after loading the network's pools into the API process. The browser receives one page. Moving that work into SQL is a performance task, not a missing explorer feature.
+- **Shallow snapshots:** Many pools still have a single snapshot, so activity is a point-in-time classification. Snapshot freshness on the overview reports how many of those observations are stale, expired, or missing.
+- **OHLCV coverage:** Daily candles exist for a minority of tracked pools. Volume trends and pool charts say how many pools they cover, and days with no trades have no candle.
+- **Small 30d+ samples:** Several 30-day cohort and DEX-comparison cells are still under the 30-pool minimum. Those rates stay visible and are marked as an insufficient sample, not a finding.
+- **Reserve bucket rounding:** Summing reserve-distribution buckets in cents can miss the overview total by one cent. The displayed USD figures are unchanged.
+- **CoinGecko Analyst access:** Complimentary Analyst access should be claimed before 23:59 UTC on 12 December 2026. That is an account step, not a code change.
 - **DEX LP-event coverage:** Liquidity-event analysis initially targets **PumpSwap** and **Meteora DAMM v2** only, matching documented endpoint support. Other Solana DEXs, if discovered, are labeled separately and never compared as event-equivalent.
 - **Event history start date:** Liquidity event history is noted as available from May 2026 onwards; pools created earlier or with partial pagination are excluded from first-7-day / first-30-day LP flow calculations.
 - **Historical reserve curves:** Snapshot collection begins when PoolTrace starts running; the MVP reports cross-sectional age-based activity rates and observed LP flows rather than retroactively inventing historical reserve-retention curves.
 - **Naming:** `PoolTrace` is the working project name; domain, trademark, and handle clearance have not been performed.
 - **Non-advisory:** PoolTrace provides research analytics only and does not offer financial, trading, or investment advice.
 
-For full product specifications, database schema design, and the build roadmap, see [`docs/PoolTrace_Project_Overview.md`](./docs/PoolTrace_Project_Overview.md).
+## Technical documentation
+
+- [Project Overview](./docs/PoolTrace_Project_Overview.md) — product specification, schema design, and roadmap
+- [Architecture](./docs/ARCHITECTURE.md) — monorepo layout, data flow, PostgreSQL indexes, and in-memory read caching
+- [Ingestion](./docs/INGESTION.md) — Stage A–E CoinGecko ingestion, retry/rate-limit policy, checkpointing, and outcome tracking
+- [Methodology](./docs/methodology.md) — activity thresholds, cohort formulas, Wilson 95% intervals, and price-checked LP flow rules
+- [API Reference](./docs/API.md) — REST endpoints, query schemas, caching headers, and error envelopes
+- [Security Audit](./docs/SECURITY.md) — API key isolation, production CORS & headers, bundle scan, and dependency audit
+- [Deployment Guide](./docs/DEPLOYMENT.md) — production PostgreSQL, NestJS container (`apps/api/Dockerfile`), and Vercel (`apps/web/vercel.json`)

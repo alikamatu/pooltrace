@@ -2,6 +2,7 @@
 
 import type {
   CohortQuery,
+  GlobalLiquidityEventsQuery,
   OhlcvTimeframe,
   PoolListQuery,
 } from '@pooltrace/contracts';
@@ -103,6 +104,28 @@ export function useCohortsQuery(query: Partial<CohortQuery>) {
   });
 }
 
+export function useCohortActivityQuery(network = 'solana') {
+  return useQuery({
+    queryKey: ['cohort-activity', network],
+    queryFn: () => poolTraceApi.getCohortActivity(network),
+  });
+}
+
+export function useLiquidityFlowQuery(network = 'solana', dex?: string) {
+  return useQuery({
+    queryKey: ['liquidity-flow', network, dex ?? 'all'],
+    queryFn: () => poolTraceApi.getLiquidityFlow(network, dex),
+  });
+}
+
+export function useGlobalLiquidityEventsQuery(query: Partial<GlobalLiquidityEventsQuery>) {
+  return useQuery({
+    queryKey: ['global-liquidity-events', query],
+    queryFn: () => poolTraceApi.getGlobalLiquidityEvents(query),
+    placeholderData: (previous) => previous,
+  });
+}
+
 export function useDexComparisonQuery(network = 'solana') {
   return useQuery({
     queryKey: ['dex-comparison', network],
@@ -121,5 +144,12 @@ export function useDataReadinessQuery(network = 'solana') {
   return useQuery({
     queryKey: ['data-readiness', network],
     queryFn: () => poolTraceApi.getDataReadiness(network),
+  });
+}
+
+export function useSyncStatusQuery() {
+  return useQuery({
+    queryKey: ['sync-status'],
+    queryFn: () => poolTraceApi.getSyncStatus(),
   });
 }

@@ -1,8 +1,11 @@
 import {
+  CohortActivityResponseSchema,
   CohortAnalyticsResponseSchema,
   DataReadinessResponseSchema,
   DexComparisonResponseSchema,
   DexListResponseSchema,
+  GlobalLiquidityEventsResponseSchema,
+  LiquidityFlowResponseSchema,
   MarketActivityResponseSchema,
   MethodologyResponseSchema,
   OverviewResponseSchema,
@@ -15,6 +18,7 @@ import {
   VolumeTrendResponseSchema,
   SyncStatusResponseSchema,
   type CohortQuery,
+  type GlobalLiquidityEventsQuery,
   type OhlcvTimeframe,
   type PoolListQuery,
 } from '@pooltrace/contracts';
@@ -29,7 +33,7 @@ type ContractSchema<T> = {
 };
 
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000/api/v1'
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:1000/api/v1'
 ).replace(/\/+$/, '');
 
 /** The API answered with a non-2xx status. */
@@ -113,6 +117,8 @@ export const poolTraceApi = {
       ageMaxDays: query.ageMaxDays,
       minReserveUsd: query.minReserveUsd,
       minVolume24hUsd: query.minVolume24hUsd,
+      minTransactions24h: query.minTransactions24h,
+      hasLiquidityEvents: query.hasLiquidityEvents,
       status: query.status,
       sort: query.sort,
       order: query.order,
@@ -159,6 +165,24 @@ export const poolTraceApi = {
       age: query.age ?? '30d',
       dex: query.dex,
       network: query.network ?? 'solana',
+    }),
+
+  getCohortActivity: (network = 'solana') =>
+    apiGet(CohortActivityResponseSchema, '/analytics/cohort-activity', { network }),
+
+  getLiquidityFlow: (network = 'solana', dex?: string) =>
+    apiGet(LiquidityFlowResponseSchema, '/analytics/liquidity-flow', { network, dex }),
+
+  getGlobalLiquidityEvents: (query: Partial<GlobalLiquidityEventsQuery>) =>
+    apiGet(GlobalLiquidityEventsResponseSchema, '/liquidity-events', {
+      network: query.network ?? 'solana',
+      dex: query.dex,
+      kind: query.kind,
+      days: query.days,
+      minUsd: query.minUsd,
+      poolAddress: query.poolAddress,
+      page: query.page,
+      limit: query.limit,
     }),
 
   getDexComparison: (network = 'solana') =>

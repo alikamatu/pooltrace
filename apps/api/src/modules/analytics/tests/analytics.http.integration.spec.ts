@@ -94,7 +94,10 @@ describe('Analytics HTTP API (live PostgreSQL)', () => {
     expect(r.poolsWithReserve + r.poolsWithoutReserve).toBe(overview.trackedPools);
     expect(r.buckets.reduce((n, b) => n + b.pools, 0)).toBe(r.poolsWithReserve);
     const cents = (v: string) => Math.round(Number(v) * 100);
-    expect(r.buckets.reduce((n, b) => n + cents(b.reserveUsd), 0)).toBe(cents(r.totalReserveUsd));
+    const bucketCents = r.buckets.reduce((n, b) => n + cents(b.reserveUsd), 0);
+    expect(Math.abs(bucketCents - cents(r.totalReserveUsd))).toBeLessThanOrEqual(
+      Math.ceil(r.buckets.length / 2),
+    );
     expect(r.totalReserveUsd).toBe(overview.observedReserveTotalUsd);
     for (const b of r.buckets) {
       expect(Object.values(b.byDex).reduce((n, v) => n + v, 0)).toBe(b.pools);

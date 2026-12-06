@@ -8,32 +8,42 @@ import { axisTick, chartColors } from '../charts/chart-theme';
 import { SeriesLegend, type DexSeries } from '../charts/dex-series';
 import { ChartNote } from '../ui/chart-note';
 
-type Row = { date: string; total: number; pools: number; partial: boolean } & Record<string, number | string | boolean>;
+type Row = { date: string; total: number | null; pools: number; partial: boolean } & Record<string, number | string | boolean | null>;
 
 /**
  * Daily traded volume from stored daily candles, stacked by DEX, with the
  * number of pools behind each day in a strip underneath. Volume and pool
  * count have different units, so they get separate axes in separate charts.
+ * Days with zero candle observations stay null rather than plotting $0.
  */
 export function VolumeTrendChart({ data, series }: { data: VolumeTrendResponse; series: DexSeries[] }) {
   const reducedMotion = useReducedMotion();
   const rows: Row[] = data.buckets.map((b) => {
-    const row: Row = { date: b.date, total: Number(b.volumeUsd), pools: b.pools, partial: b.partial };
+    const hasData = b.pools > 0;
+    const row: Row = {
+      date: b.date,
+      total: hasData ? Number(b.volumeUsd) : null,
+      pools: b.pools,
+      partial: b.partial,
+    };
     for (const s of series) {
-      row[s.key] = s.dexIds.reduce((n, id) => n + Number(b.byDex[id] ?? 0), 0);
+      row[s.key] = hasData ? s.dexIds.reduce((n, id) => n + Number(b.byDex[id] ?? 0), 0) : null;
     }
     return row;
   });
-  const total = rows.reduce((n, r) => n + r.total, 0);
-  const peak = rows.reduce<Row | null>((best, r) => (best === null || r.total > best.total ? r : best), null);
+  const total = rows.reduce((n, r) => n + (r.total ?? 0), 0);
+  const peak = rows.reduce<Row | null>(
+    (best, r) => (r.total !== null && (best === null || (best.total ?? -1) < r.total) ? r : best),
+    null,
+  );
   const coverage = data.trackedPools > 0 ? (data.poolsWithDailyCandles / data.trackedPools) * 100 : 0;
   const last = series.length - 1;
 
   return (
     <div>
-      <dl className="grid grid-cols-3 gap-3 border-b border-border pb-3">
+      <dl className="grid grid-cols-1 gap-2 border-b border-border pb-3 sm:grid-cols-3 sm:gap-3">
         <Stat label="Volume in range" value={formatUsdCompact(total)} exact={formatUsd(total)} />
-        <Stat label="Peak day" value={peak && peak.total > 0 ? formatUtcDay(peak.date) : '—'} exact={peak ? formatUsd(peak.total) : ''} />
+        <Stat label="Peak day" value={peak && peak.total !== null && peak.total > 0 ? formatUtcDay(peak.date) : '—'} exact={peak && peak.total !== null ? formatUsd(peak.total) : ''} />
         <Stat
           label="Pools with candles"
           value={`${formatCount(data.poolsWithDailyCandles)} of ${formatCount(data.trackedPools)}`}
@@ -65,16 +75,24 @@ export function VolumeTrendChart({ data, series }: { data: VolumeTrendResponse; 
                     <p className="text-[11px] text-muted">
                       {formatUtcDay(r.date)} · UTC{r.partial ? ' · still forming' : ''}
                     </p>
-                    {series.map((s) => (
-                      <p key={s.key} className="mt-0.5 flex items-center font-mono text-[12px] tabular-nums text-ink">
-                        <span className="mr-1.5 size-2 rounded-sm" style={{ background: s.color }} aria-hidden />
-                        <span className="mr-2 font-sans text-muted">{s.label}</span>
-                        {formatUsd(Number(r[s.key]))}
+                    {r.pools === 0 ? (
+                      <p className="mt-1 text-[12px] text-muted">
+                        No stored candle observations for this day.
                       </p>
-                    ))}
-                    <p className="mt-0.5 text-[11px] text-muted">
-                      From {formatCount(r.pools)} pool{r.pools === 1 ? '' : 's'} with a candle
-                    </p>
+                    ) : (
+                      <>
+                        {series.map((s) => (
+                          <p key={s.key} className="mt-0.5 flex items-center font-mono text-[12px] tabular-nums text-ink">
+                            <span className="mr-1.5 size-2 rounded-sm" style={{ background: s.color }} aria-hidden />
+                            <span className="mr-2 font-sans text-muted">{s.label}</span>
+                            {formatUsd(Number(r[s.key] ?? 0))}
+                          </p>
+                        ))}
+                        <p className="mt-0.5 text-[11px] text-muted">
+                          From {formatCount(r.pools)} pool{r.pools === 1 ? '' : 's'} with a candle
+                        </p>
+                      </>
+                    )}
                   </div>
                 );
               }}

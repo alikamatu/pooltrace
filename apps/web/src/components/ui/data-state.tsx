@@ -1,3 +1,4 @@
+import { AlertTriangle } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export function Skeleton({ className = '' }: { className?: string }) {
@@ -20,7 +21,7 @@ export function KpiSkeleton({ count = 5 }: { count?: number }) {
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className="rounded-lg border border-border bg-surface-raised px-4 py-3"
+          className="rounded-2xl bg-surface-raised px-5 py-4 shadow-card"
         >
           <Skeleton className="h-3 w-20" />
           <Skeleton className="mt-3 h-7 w-24" />
@@ -104,7 +105,7 @@ export function ErrorNotice({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border border-l-2 border-l-danger bg-surface px-3 py-2.5"
+      className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border-l-2 border-l-danger bg-surface-raised px-4 py-3 shadow-card"
     >
       <div className="min-w-0">
         <p className="text-[13px] font-medium text-ink">{title}</p>
@@ -128,16 +129,27 @@ export function ErrorNotice({
 export function StaleNotice({
   title,
   detail,
+  action,
 }: {
   title: string;
   detail?: string;
+  action?: ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
-      <p className="text-[13px] font-medium text-ink">{title}</p>
-      {detail ? (
-        <p className="mt-0.5 text-[12px] leading-5 text-muted">{detail}</p>
-      ) : null}
+    <div
+      role="status"
+      className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border-l-2 border-l-warning bg-surface-raised px-4 py-3 shadow-card"
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-[13px] font-medium text-ink">{title}</p>
+          {detail ? (
+            <p className="mt-0.5 text-[12px] leading-5 text-muted">{detail}</p>
+          ) : null}
+        </div>
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }
@@ -156,19 +168,19 @@ export function Panel({
   bleed?: boolean;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-surface-raised">
-      <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+    <section className="rounded-2xl bg-surface-raised shadow-card">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
         <div className="min-w-0">
-          <h2 className="text-[13px] font-medium text-ink">{title}</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">{title}</h2>
           {description ? (
-            <p className="mt-0.5 max-w-2xl text-[12px] leading-5 text-muted">
+            <p className="mt-0.5 max-w-2xl text-[13px] leading-5 text-muted">
               {description}
             </p>
           ) : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
-      <div className={bleed ? 'border-t border-border' : 'px-4 pb-4'}>{children}</div>
+      <div className={bleed ? 'border-t border-border/60' : 'px-5 pb-5'}>{children}</div>
     </section>
   );
 }

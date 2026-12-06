@@ -38,7 +38,7 @@ export function MethodologyView() {
   const data = query.data;
 
   return (
-    <article className="max-w-[720px]">
+    <article className="max-w-[780px] space-y-6">
       <PageHeader
         title="Methodology"
         description="Definitions, thresholds, and coverage limits for every figure in PoolTrace."
@@ -51,17 +51,15 @@ export function MethodologyView() {
       />
 
       {data.lastSuccessfulSyncAt && isStaleTimestamp(data.lastSuccessfulSyncAt) ? (
-        <div className="mt-5">
-          <StaleNotice
-            title="Sync timestamp is stale"
-            detail={`Last successful sync was ${formatRelativeTime(data.lastSuccessfulSyncAt)}.`}
-          />
-        </div>
+        <StaleNotice
+          title="Sync timestamp is stale"
+          detail={`Last successful sync was ${formatRelativeTime(data.lastSuccessfulSyncAt)}.`}
+        />
       ) : null}
 
-      <section className="mt-8 border-t border-border pt-5">
-        <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
-          Data attribution
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          Data Attribution
         </h2>
         <p className="mt-2 text-[14px] leading-6 text-ink-secondary">
           {data.attribution.statement}
@@ -82,9 +80,9 @@ export function MethodologyView() {
         </p>
       </section>
 
-      <section className="mt-8 border-t border-border pt-5">
-        <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
-          Active-pool thresholds
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          Active-Pool Thresholds
         </h2>
         <p className="mt-2 text-[14px] leading-6 text-ink-secondary">
           A pool is active only when every input is present and all three gates pass.
@@ -100,9 +98,9 @@ export function MethodologyView() {
         </dl>
       </section>
 
-      <section className="mt-8 border-t border-border pt-5">
-        <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
-          Metric definitions
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          Metric Definitions
         </h2>
         <div className="mt-2">
           {data.definitions.map((definition) => (
@@ -119,8 +117,8 @@ export function MethodologyView() {
         </div>
       </section>
 
-      <section className="mt-8 border-t border-border pt-5">
-        <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
           Supported DEXs
         </h2>
         {data.supportedDexes.length === 0 ? (
@@ -144,9 +142,9 @@ export function MethodologyView() {
         )}
       </section>
 
-      <section className="mt-8 border-t border-border pt-5">
-        <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
-          Refresh cadence
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          Refresh Cadence
         </h2>
         <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Threshold label="Discovery" value={`${formatCount(data.refreshCadenceMinutes.poolDiscovery)}m`} />
@@ -156,9 +154,64 @@ export function MethodologyView() {
         </dl>
       </section>
 
-      <section className="mt-8 border-t border-border pt-5">
-        <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">
-          Coverage caveats
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          Key Metric Distinctions
+        </h2>
+        <p className="mt-2 text-[14px] leading-6 text-ink-secondary">
+          PoolTrace deliberately separates five distinct market concepts so they are never conflated.
+        </p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[560px] border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-border text-[11px] font-semibold uppercase tracking-[0.04em] text-muted">
+                <th className="h-9 pr-3">Concept</th>
+                <th className="h-9 px-3">What It Measures</th>
+                <th className="h-9 pl-3">What It Does Not Measure</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {[
+                [
+                  'Current Activity Rate',
+                  'Share of classifiable pools clearing all 3 thresholds right now: (ActivePools / ClassifiablePools) × 100.',
+                  'Continuous historical survival or future persistence.',
+                ],
+                [
+                  'Historical Trading Volume',
+                  'Daily traded USD from persisted OHLCV candles on days with trades.',
+                  'Pool reserves or total Solana DEX volume.',
+                ],
+                [
+                  'LP Event Flows',
+                  'Sum of price-checked USD at the moment LPs add or remove positions (PumpSwap & Meteora DAMM v2).',
+                  'Current TVL or exact net reserve change.',
+                ],
+                [
+                  'Current Pool Reserves',
+                  'Latest observed USD reserve snapshot per tracked pool.',
+                  'Historical launch reserves or network-wide TVL.',
+                ],
+                [
+                  'Historical Liquidity Retention',
+                  'Requires multi-point snapshots collected from launch forward over time.',
+                  'Never backfilled retroactively from today’s reserve.',
+                ],
+              ].map(([concept, measures, notMeasures]) => (
+                <tr key={concept}>
+                  <td className="py-3 pr-3 font-medium text-ink">{concept}</td>
+                  <td className="py-3 px-3 text-ink-secondary">{measures}</td>
+                  <td className="py-3 pl-3 text-muted">{notMeasures}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-2xl bg-surface-raised p-6 shadow-card">
+        <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          Coverage Caveats
         </h2>
         <ul className="mt-3 space-y-2">
           {data.coverageCaveats.map((caveat) => (
@@ -174,11 +227,11 @@ export function MethodologyView() {
 
 function Threshold({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border px-3 py-2.5">
-      <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
+    <div className="rounded-xl bg-surface px-4 py-3">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
         {label}
       </dt>
-      <dd className="mt-1 font-mono text-[14px] tabular-nums text-ink">{value}</dd>
+      <dd className="mt-1 font-mono text-[16px] font-semibold tabular-nums text-ink">{value}</dd>
     </div>
   );
 }

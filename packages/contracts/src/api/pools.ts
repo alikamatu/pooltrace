@@ -32,6 +32,8 @@ export const PoolListQuerySchema = z.object({
   ageMaxDays: z.coerce.number().min(0).optional(),
   minReserveUsd: z.coerce.number().min(0).optional(),
   minVolume24hUsd: z.coerce.number().min(0).optional(),
+  minTransactions24h: z.coerce.number().int().min(0).optional(),
+  hasLiquidityEvents: z.enum(['true', 'false']).optional(),
   status: PoolActivityStatusSchema.optional(),
   sort: PoolSortFieldSchema.default('createdAt'),
   order: SortOrderSchema.default('desc'),
@@ -200,6 +202,48 @@ export const PoolEventsResponseSchema = z.object({
 });
 
 export type PoolEventsResponse = z.infer<typeof PoolEventsResponseSchema>;
+
+export const GlobalLiquidityEventsQuerySchema = z.object({
+  network: z.string().min(1).default('solana'),
+  dex: z.string().min(1).optional(),
+  kind: LiquidityEventKindSchema.optional(),
+  days: z.coerce.number().int().min(1).max(365).optional(),
+  minUsd: z.coerce.number().min(0).optional(),
+  poolAddress: z.string().trim().min(1).max(128).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export type GlobalLiquidityEventsQuery = z.infer<typeof GlobalLiquidityEventsQuerySchema>;
+
+export const GlobalLiquidityEventItemSchema = LiquidityEventDtoSchema.extend({
+  poolAddress: z.string(),
+  poolName: z.string().nullable(),
+  dexId: z.string(),
+  dexName: z.string().nullable(),
+});
+
+export type GlobalLiquidityEventItem = z.infer<typeof GlobalLiquidityEventItemSchema>;
+
+export const GlobalLiquidityEventsResponseSchema = z.object({
+  networkId: z.string(),
+  totals: z.object({
+    grossAddsUsd: z.string(),
+    grossRemovalsUsd: z.string(),
+    netFlowUsd: z.string(),
+    addCount: z.number().int().min(0),
+    removeCount: z.number().int().min(0),
+    uniqueWallets: z.number().int().min(0),
+    totalEvents: z.number().int().min(0),
+    unvaluedEvents: z.number().int().min(0),
+    repricedEvents: z.number().int().min(0),
+  }),
+  data: z.array(GlobalLiquidityEventItemSchema),
+  pagination: PaginationMetaSchema,
+  asOf: z.string().datetime(),
+});
+
+export type GlobalLiquidityEventsResponse = z.infer<typeof GlobalLiquidityEventsResponseSchema>;
 
 export const OhlcvTimeframeSchema = z.enum(['day', 'hour', 'minute']);
 export type OhlcvTimeframe = z.infer<typeof OhlcvTimeframeSchema>;

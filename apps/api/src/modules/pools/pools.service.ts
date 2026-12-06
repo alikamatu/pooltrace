@@ -41,16 +41,62 @@ export interface GetPoolDetailOptions {
   refresh?: boolean;
 }
 
-type PoolWithRelations = Prisma.PoolGetPayload<{
-  include: {
-    dex: true;
-    baseToken: true;
-    quoteToken: true;
-    snapshots: {
-      orderBy: { observedAt: 'desc' };
-      take: 1;
-    };
-  };
+const POOL_SUMMARY_SELECT = {
+  id: true,
+  networkId: true,
+  address: true,
+  dexId: true,
+  name: true,
+  poolCreatedAt: true,
+  firstSeenAt: true,
+  lastSeenAt: true,
+  eventCoverageStartAt: true,
+  dex: {
+    select: {
+      name: true,
+      supportsLiquidityEvents: true,
+    },
+  },
+  baseToken: {
+    select: {
+      address: true,
+      name: true,
+      symbol: true,
+      decimals: true,
+      imageUrl: true,
+    },
+  },
+  quoteToken: {
+    select: {
+      address: true,
+      name: true,
+      symbol: true,
+      decimals: true,
+      imageUrl: true,
+    },
+  },
+  snapshots: {
+    orderBy: { observedAt: 'desc' as const },
+    take: 1,
+    select: {
+      id: true,
+      observedAt: true,
+      reserveUsd: true,
+      fdvUsd: true,
+      marketCapUsd: true,
+      baseTokenPriceUsd: true,
+      quoteTokenPriceUsd: true,
+      volume24hUsd: true,
+      buyCount24h: true,
+      sellCount24h: true,
+      buyers24h: true,
+      sellers24h: true,
+    },
+  },
+} satisfies Prisma.PoolSelect;
+
+type PoolSummaryRow = Prisma.PoolGetPayload<{
+  select: typeof POOL_SUMMARY_SELECT;
 }>;
 
 @Injectable()
@@ -127,23 +173,26 @@ export class PoolsService {
     const now = new Date();
     const thresholds = this.getActiveThresholds();
 
+    const createdFilter: Prisma.DateTimeNullableFilter = {};
+    if (query.ageMinDays !== undefined) {
+      createdFilter.lte = new Date(now.getTime() - query.ageMinDays * 86_400_000);
+    }
+    if (query.ageMaxDays !== undefined) {
+      createdFilter.gte = new Date(now.getTime() - query.ageMaxDays * 86_400_000);
+    }
+
     const where: Prisma.PoolWhereInput = {
       networkId: query.network,
       ...(query.dex ? { dexId: query.dex } : {}),
+      ...(query.ageMinDays !== undefined || query.ageMaxDays !== undefined
+        ? { poolCreatedAt: createdFilter }
+        : {}),
       ...poolSearchWhere(query.search),
     };
 
     const rows = await this.prisma.pool.findMany({
       where,
-      include: {
-        dex: true,
-        baseToken: true,
-        quoteToken: true,
-        snapshots: {
-          orderBy: { observedAt: 'desc' },
-          take: 1,
-        },
-      },
+      select: POOL_SUMMARY_SELECT,
       orderBy: [{ poolCreatedAt: 'desc' }, { firstSeenAt: 'desc' }],
     });
 
@@ -177,6 +226,17 @@ export class PoolsService {
           val !== null && val !== undefined && Number(val) >= query.minVolume24hUsd!
         );
       });
+    }
+    if (query.minTransactions24h !== undefined) {
+      mapped = mapped.filter(
+        (pool) =>
+          pool.transactions24h !== null &&
+          pool.transactions24h >= query.minTransactions24h!,
+      );
+    }
+    if (query.hasLiquidityEvents !== undefined) {
+      const want = query.hasLiquidityEvents === 'true';
+      mapped = mapped.filter((pool) => pool.supportsLiquidityEvents === want);
     }
     if (query.status) {
       mapped = mapped.filter((pool) => pool.activityStatus === query.status);
@@ -377,7 +437,7 @@ export class PoolsService {
   }
 
   private mapPoolSummary(
-    row: PoolWithRelations,
+    row: PoolSummaryRow,
     activity: PoolActivityDetail,
     now: Date,
   ): PoolSummaryDto {

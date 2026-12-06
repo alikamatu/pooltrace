@@ -117,6 +117,30 @@ export function formatPercent(value: number | null | undefined): string {
   return `${value.toFixed(1)}%`;
 }
 
+/**
+ * A pool-count rate with the counts it divides.
+ * Example: 42.9% (18 / 42 pools). The percentage is the API's rate, not a
+ * figure recomputed in the browser.
+ */
+export function formatRateWithCount(
+  rate: number | null | undefined,
+  numerator: number | null | undefined,
+  denominator: number | null | undefined,
+): string {
+  const pct = formatPercent(rate);
+  if (
+    numerator === null ||
+    numerator === undefined ||
+    denominator === null ||
+    denominator === undefined ||
+    !Number.isFinite(numerator) ||
+    !Number.isFinite(denominator)
+  ) {
+    return pct;
+  }
+  return `${pct} (${formatCount(numerator)} / ${formatCount(denominator)} pools)`;
+}
+
 export function formatAgeDays(days: number | null | undefined): string {
   if (days === null || days === undefined || !Number.isFinite(days)) {
     return EM_DASH;

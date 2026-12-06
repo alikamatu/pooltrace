@@ -1,7 +1,7 @@
 'use client';
 
 import type { CohortAnalyticsResponse, CohortCell } from '@pooltrace/contracts';
-import { formatCount, formatPercent } from '../../lib/formatters';
+import { formatCount, formatPercent, formatRateWithCount } from '../../lib/formatters';
 import { dexColor, type DexSeries } from '../charts/dex-series';
 import { chartColors } from '../charts/chart-theme';
 import { RateBar } from '../dashboard/dex-activity-comparison';
@@ -55,18 +55,18 @@ export function ActivityRateChart({
 
   return (
     <div>
-      <div className="hidden grid-cols-[6rem_minmax(0,9rem)_minmax(0,1fr)_7rem] gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.06em] text-muted sm:grid">
+      <div className="hidden grid-cols-[6rem_minmax(0,9rem)_minmax(0,1fr)_13rem] gap-3 border-b border-border pb-2 text-[11px] font-medium uppercase tracking-[0.06em] text-muted sm:grid">
         <span>Cohort</span>
         <span>Scope</span>
         <span>Active rate · 95% CI (scale 0–{scaleMax}%)</span>
-        <span className="text-right">Sample</span>
+        <span className="text-right">Rate &amp; sample</span>
       </div>
       <ul className="divide-y divide-border">
         {rows.map((r) => {
           const ci = r.cell.activityRateCi95;
           const weak = r.cell.dataStatus !== 'sufficient';
           return (
-            <li key={r.key} className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 py-2.5 sm:grid-cols-[6rem_minmax(0,9rem)_minmax(0,1fr)_7rem]">
+            <li key={r.key} className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5 py-2.5 sm:grid-cols-[6rem_minmax(0,9rem)_minmax(0,1fr)_13rem]">
               <span className="text-[12px] font-medium text-ink">{r.cohort}</span>
               <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-ink-secondary">
                 <span className="size-2.5 shrink-0 rounded-sm" style={{ background: r.color }} aria-hidden />
@@ -74,16 +74,19 @@ export function ActivityRateChart({
               </span>
               <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
                 <RateBar rate={r.cell.activityRatePct} low={ci?.lowPct ?? null} high={ci?.highPct ?? null} color={r.color} scaleMax={scaleMax} />
-                <span className="w-24 shrink-0 text-right font-mono text-[12px] tabular-nums text-ink">
-                  {formatPercent(r.cell.activityRatePct)}
-                  <span className="block text-[10px] text-muted">
-                    {ci ? `${formatPercent(ci.lowPct)}–${formatPercent(ci.highPct)}` : '—'}
-                  </span>
+                <span className="w-24 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted">
+                  {ci ? `CI ${formatPercent(ci.lowPct)}–${formatPercent(ci.highPct)}` : '—'}
                 </span>
               </div>
               <span className="col-span-2 text-[11px] text-muted sm:col-span-1 sm:text-right">
-                <span className="font-mono tabular-nums text-ink-secondary">
-                  {formatCount(r.cell.activePools)}/{formatCount(r.cell.sampleSize)}
+                <span className="font-mono text-[12px] tabular-nums text-ink">
+                  {formatRateWithCount(r.cell.activityRatePct, r.cell.activePools, r.cell.sampleSize)}
+                </span>
+                <span className="block">
+                  {formatCount(r.cell.inactivePools)} inactive
+                  {r.cell.unclassifiablePools > 0
+                    ? ` · ${formatCount(r.cell.unclassifiablePools)} unclassifiable`
+                    : ''}
                 </span>
                 {weak ? <span className="block">{DATA_STATUS_LABEL[r.cell.dataStatus]}</span> : null}
               </span>

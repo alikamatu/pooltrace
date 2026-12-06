@@ -11,16 +11,16 @@ export function BrowserFrame({
   tilt?: boolean;
 }) {
   const frame = (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface-raised shadow-[0_24px_70px_-36px_rgba(10,10,11,0.35)] dark:shadow-[0_24px_70px_-36px_rgba(0,0,0,0.65)]">
-      <div className="flex h-10 items-center gap-3 border-b border-border px-3">
+    <div className="overflow-hidden rounded-3xl bg-surface-raised shadow-float">
+      <div className="flex h-11 items-center gap-3 bg-surface/80 px-4">
         <span className="flex gap-1.5" aria-hidden="true">
-          <span className="size-2 rounded-full bg-border-strong" />
-          <span className="size-2 rounded-full bg-border-strong" />
-          <span className="size-2 rounded-full bg-border-strong" />
+          <span className="size-2.5 rounded-full bg-border-strong" />
+          <span className="size-2.5 rounded-full bg-border-strong" />
+          <span className="size-2.5 rounded-full bg-border-strong" />
         </span>
-        <p className="min-w-0 flex-1 truncate text-[12px] text-muted">{label}</p>
-        <span className="shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-medium tracking-[0.04em] text-muted uppercase">
-          Sample book
+        <p className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted">{label}</p>
+        <span className="shrink-0 rounded-full bg-surface-raised px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-muted uppercase">
+          Sample Book
         </span>
       </div>
       {children}

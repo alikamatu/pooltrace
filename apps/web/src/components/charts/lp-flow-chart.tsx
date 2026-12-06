@@ -98,7 +98,7 @@ export function LpFlowChart({ days }: { days: LpFlowDay[] }) {
 
   return (
     <div>
-      <dl className="grid grid-cols-3 gap-3 border-b border-border pb-3">
+      <dl className="grid grid-cols-1 gap-2 border-b border-border pb-3 sm:grid-cols-3 sm:gap-3">
         <Stat label="Added" value={formatUsdCompact(totals.adds)} exact={formatUsd(totals.adds)} swatch={chartColors.flowAdd} />
         <Stat label="Removed" value={formatUsdCompact(totals.removes)} exact={formatUsd(totals.removes)} swatch={chartColors.flowRemove} />
         <Stat label="Net" value={formatUsdCompact(net)} exact={formatUsd(net)} />

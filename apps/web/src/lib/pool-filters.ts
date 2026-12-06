@@ -1,6 +1,7 @@
 const ANY_AGE = { id: 'any', label: 'Any age' } as const;
 const ANY_RESERVE = { id: 'any', label: 'Any reserve' } as const;
 const ANY_VOLUME = { id: 'any', label: 'Any volume' } as const;
+const ANY_TXNS = { id: 'any', label: 'Any txns' } as const;
 
 export const AGE_PRESETS = [
   ANY_AGE,
@@ -25,6 +26,13 @@ export const VOLUME_PRESETS = [
   { id: '100k', label: '≥ $100k', minVolume24hUsd: 100_000 },
 ] as const;
 
+export const TXN_PRESETS = [
+  ANY_TXNS,
+  { id: '10', label: '≥ 10', minTransactions24h: 10 },
+  { id: '100', label: '≥ 100', minTransactions24h: 100 },
+  { id: '1000', label: '≥ 1k', minTransactions24h: 1_000 },
+] as const;
+
 export function agePreset(id: string) {
   return AGE_PRESETS.find((item) => item.id === id) ?? ANY_AGE;
 }
@@ -35,4 +43,8 @@ export function reservePreset(id: string) {
 
 export function volumePreset(id: string) {
   return VOLUME_PRESETS.find((item) => item.id === id) ?? ANY_VOLUME;
+}
+
+export function txnPreset(id: string) {
+  return TXN_PRESETS.find((item) => item.id === id) ?? ANY_TXNS;
 }

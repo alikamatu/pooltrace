@@ -1,5 +1,5 @@
 import type { CohortAnalyticsResponse, CohortDataStatus } from '@pooltrace/contracts';
-import { formatCount, formatPercent } from '../../lib/formatters';
+import { formatCount, formatPercent, formatRateWithCount } from '../../lib/formatters';
 import { ErrorNotice, KpiSkeleton } from '../ui/data-state';
 
 export const DATA_STATUS_LABEL: Record<CohortDataStatus, string> = {
@@ -49,9 +49,9 @@ function CohortCard({
   const sufficient = data?.dataStatus === 'sufficient';
   const ci = detail?.activityRateCi95;
   return (
-    <div className="rounded-lg border border-border bg-surface-raised px-4 py-3">
+    <div className="card-elevated rounded-2xl px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">{label}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{label}</p>
         {data ? (
           <span
             className={`rounded border px-1.5 text-[10px] font-medium ${
@@ -63,21 +63,22 @@ function CohortCard({
         ) : null}
       </div>
       <p
-        className={`mt-2 font-mono text-[28px] font-medium leading-none tracking-[-0.03em] tabular-nums ${
+        className={`mt-2 font-mono text-[22px] font-medium leading-snug tracking-[-0.03em] tabular-nums ${
           sufficient ? 'text-accent' : 'text-ink-secondary'
         }`}
       >
-        {formatPercent(data?.activityRate)}
+        {formatRateWithCount(data?.activityRate, data?.activePools, data?.classifiablePools)}
       </p>
-      <p className="mt-1.5 font-mono text-[12px] tabular-nums text-ink-secondary">
-        {ci ? `95% CI ${formatPercent(ci.lowPct)}–${formatPercent(ci.highPct)}` : 'No interval'} · n = {formatCount(data?.classifiablePools)}
+      <p className="mt-1.5 text-[12px] text-ink-secondary">
+        {data
+          ? `${formatCount(data.activePools)} active · ${formatCount(data.inactivePools)} inactive · ${formatCount(data.unclassifiablePools)} unclassifiable`
+          : '—'}
+      </p>
+      <p className="mt-1 font-mono text-[12px] tabular-nums text-muted">
+        {ci ? `95% CI ${formatPercent(ci.lowPct)}–${formatPercent(ci.highPct)}` : 'No interval'}
       </p>
       <p className="mt-2 text-[12px] leading-5 text-muted">
-        {data
-          ? `${formatCount(data.activePools)} active of ${formatCount(data.classifiablePools)} classifiable pools aged ${description}${
-              data.unclassifiablePools > 0 ? `; ${formatCount(data.unclassifiablePools)} left out as unclassifiable` : ''
-            }.`
-          : '—'}
+        {data ? `Pools aged ${description}.` : '—'}
         {detail?.ageDays ? ` Ages span ${detail.ageDays.min.toFixed(1)}–${detail.ageDays.max.toFixed(1)} days.` : ''}
         {data && !sufficient ? ' Treat this rate as indicative, not a finding.' : ''}
       </p>

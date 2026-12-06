@@ -8,18 +8,21 @@ import {
   useReactTable,
   type Column,
   type SortingState,
+  type VisibilityState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ChevronsUpDown, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, Download, SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDexesQuery, usePoolsQuery } from '../../hooks/use-pooltrace-queries';
 import { errorMessage } from '../../lib/errors';
+import { rememberPoolsQuery } from '../../lib/pools-return';
 import {
   formatAgeDays,
   formatCount,
   formatRelativeTime,
   formatUsd,
+  formatUtcDay,
   formatUtcTimestamp,
   truncateAddress,
 } from '../../lib/formatters';
@@ -28,6 +31,8 @@ import {
   agePreset,
   RESERVE_PRESETS,
   reservePreset,
+  TXN_PRESETS,
+  txnPreset,
   VOLUME_PRESETS,
   volumePreset,
 } from '../../lib/pool-filters';
@@ -41,7 +46,7 @@ import { StatusBadge } from '../ui/status-badge';
 const PAGE_SIZE = 25;
 
 const SORT_OPTIONS: { value: PoolSortField; label: string }[] = [
-  { value: 'createdAt', label: 'Age' },
+  { value: 'createdAt', label: 'Age / Creation date' },
   { value: 'reserveUsd', label: 'Reserve' },
   { value: 'volume24hUsd', label: '24h volume' },
   { value: 'transactions24h', label: 'Transactions' },
@@ -56,6 +61,76 @@ const STATUS_OPTIONS: { value: PoolActivityStatus | ''; label: string }[] = [
   { value: 'inactive', label: 'Inactive' },
   { value: 'unclassifiable', label: 'Unclassifiable' },
 ];
+
+const EVENTS_OPTIONS: { value: '' | 'true' | 'false'; label: string }[] = [
+  { value: '', label: 'All' },
+  { value: 'true', label: 'Covered' },
+  { value: 'false', label: 'Not covered' },
+];
+
+const TOGGLEABLE_COLUMNS: Array<{ id: string; label: string }> = [
+  { id: 'dex', label: 'DEX' },
+  { id: 'createdAt', label: 'Age / Created' },
+  { id: 'reserveUsd', label: 'Reserve' },
+  { id: 'volume24hUsd', label: '24h volume' },
+  { id: 'transactions24h', label: '24h txns' },
+  { id: 'activityStatus', label: 'Status' },
+  { id: 'lastSeenAt', label: 'Last observed' },
+];
+
+function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  const text = String(value);
+  if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
+function downloadPoolsCsv(rows: PoolSummaryDto[]): void {
+  const header = [
+    'pair',
+    'address',
+    'dex',
+    'status',
+    'age_days',
+    'created_at_utc',
+    'reserve_usd',
+    'volume_24h_usd',
+    'transactions_24h',
+    'buys_24h',
+    'sells_24h',
+    'lp_events_supported',
+    'last_seen_utc',
+  ];
+  const lines = [
+    header.join(','),
+    ...rows.map((p) =>
+      [
+        poolPairLabel(p),
+        p.address,
+        p.dexName ?? p.dexId,
+        p.activityStatus,
+        p.ageDays,
+        p.poolCreatedAt,
+        p.latestSnapshot?.reserveUsd,
+        p.latestSnapshot?.volume24hUsd,
+        p.transactions24h,
+        p.latestSnapshot?.buyCount24h,
+        p.latestSnapshot?.sellCount24h,
+        p.supportsLiquidityEvents,
+        p.lastSeenAt,
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    ),
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `pooltrace-solana-pools-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 const columnHelper = createColumnHelper<PoolSummaryDto>();
 
@@ -106,15 +181,21 @@ const columns = [
   }),
   columnHelper.accessor('ageDays', {
     id: 'createdAt',
-    header: 'Age',
-    cell: (info) => (
-      <span
-        className="font-mono tabular-nums text-ink-secondary"
-        title={`Created ${formatUtcTimestamp(info.row.original.poolCreatedAt)}`}
-      >
-        {formatAgeDays(info.getValue())}
-      </span>
-    ),
+    header: 'Age / Created',
+    cell: (info) => {
+      const createdAt = info.row.original.poolCreatedAt;
+      return (
+        <div
+          className="font-mono tabular-nums"
+          title={`Created ${formatUtcTimestamp(createdAt)}`}
+        >
+          <span className="text-ink-secondary">{formatAgeDays(info.getValue())}</span>
+          {createdAt ? (
+            <p className="mt-0.5 text-[11px] text-muted">{formatUtcDay(createdAt.slice(0, 10))}</p>
+          ) : null}
+        </div>
+      );
+    },
   }),
   columnHelper.accessor((row) => row.latestSnapshot?.reserveUsd ?? null, {
     id: 'reserveUsd',
@@ -177,17 +258,29 @@ export function PoolExplorerView() {
   const pathname = usePathname();
   const params = useSearchParams();
 
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [columnsOpen, setColumnsOpen] = useState(false);
+
   const search = params.get('search') ?? '';
   const dex = params.get('dex') ?? '';
   const status = parseStatus(params.get('status'));
   const age = agePreset(params.get('age') ?? 'any');
   const reserve = reservePreset(params.get('reserve') ?? 'any');
   const volume = volumePreset(params.get('volume') ?? 'any');
+  const txns = txnPreset(params.get('txns') ?? 'any');
+  const eventsParam = params.get('events');
+  const hasLiquidityEvents: '' | 'true' | 'false' =
+    eventsParam === 'true' || eventsParam === 'false' ? eventsParam : '';
   const sortParam = params.get('sort');
   const sort: PoolSortField = sortParam && isSortField(sortParam) ? sortParam : 'createdAt';
   const order: SortOrder = params.get('order') === 'asc' ? 'asc' : 'desc';
   const pageParam = Number(params.get('page'));
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+  const poolsQueryString = params.toString();
+
+  useEffect(() => {
+    rememberPoolsQuery(poolsQueryString);
+  }, [poolsQueryString]);
 
   function update(next: Record<string, string | null>, resetPage = true) {
     const sp = new URLSearchParams(params.toString());
@@ -210,6 +303,8 @@ export function PoolExplorerView() {
     ageMaxDays: 'ageMaxDays' in age ? age.ageMaxDays : undefined,
     minReserveUsd: 'minReserveUsd' in reserve ? reserve.minReserveUsd : undefined,
     minVolume24hUsd: 'minVolume24hUsd' in volume ? volume.minVolume24hUsd : undefined,
+    minTransactions24h: 'minTransactions24h' in txns ? txns.minTransactions24h : undefined,
+    hasLiquidityEvents: hasLiquidityEvents || undefined,
     sort,
     order,
     page,
@@ -221,7 +316,8 @@ export function PoolExplorerView() {
   const table = useReactTable({
     data: poolsQuery.data?.data ?? [],
     columns,
-    state: { sorting },
+    state: { sorting, columnVisibility },
+    onColumnVisibilityChange: setColumnVisibility,
     manualSorting: true,
     manualPagination: true,
     sortDescFirst: true,
@@ -243,7 +339,14 @@ export function PoolExplorerView() {
   const trackedTotal = trackedDexes.reduce((n, d) => n + d.trackedPools, 0);
   const dexSelectedButUntracked = dex.length > 0 && !trackedDexes.some((d) => d.dexId === dex);
   const filtersActive =
-    search.length > 0 || dex.length > 0 || status.length > 0 || age.id !== 'any' || reserve.id !== 'any' || volume.id !== 'any';
+    search.length > 0 ||
+    dex.length > 0 ||
+    status.length > 0 ||
+    age.id !== 'any' ||
+    reserve.id !== 'any' ||
+    volume.id !== 'any' ||
+    txns.id !== 'any' ||
+    hasLiquidityEvents.length > 0;
   const pagination = poolsQuery.data?.pagination;
   const rows = poolsQuery.data?.data ?? [];
   const firstRow = pagination && pagination.total > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0;
@@ -252,14 +355,61 @@ export function PoolExplorerView() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Pool explorer"
+        title="Pool Explorer"
         description="Search, filter and sort the Solana pools PoolTrace tracks. Status is the activity classification, not a price signal."
         meta={<p aria-live="polite">{pagination ? `${formatCount(pagination.total)} matching pools` : '—'}</p>}
       />
 
-      <div className="space-y-3 rounded-lg border border-border bg-surface-raised p-3 sm:p-4">
-        <div className="max-w-md">
-          <GlobalSearch placeholder="Search a token pair, e.g. BONK/SOL" size="md" />
+      <div className="space-y-3 rounded-2xl bg-surface-raised p-4 shadow-card sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="w-full max-w-md flex-1">
+            <GlobalSearch placeholder="Search symbol, name, pair (BONK/SOL) or address" size="md" />
+          </div>
+          <div className="relative flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setColumnsOpen((v) => !v)}
+              aria-expanded={columnsOpen}
+              className="hidden h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-medium text-ink-secondary transition-colors hover:bg-surface-tint hover:text-ink md:inline-flex"
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              Columns
+            </button>
+            <button
+              type="button"
+              disabled={rows.length === 0}
+              onClick={() => downloadPoolsCsv(rows)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-medium text-ink-secondary transition-colors hover:bg-surface-tint hover:text-ink disabled:opacity-40"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              Export CSV
+            </button>
+            {columnsOpen ? (
+              <div className="absolute top-11 right-0 z-20 w-48 rounded-2xl bg-surface-raised p-3 shadow-float">
+                <p className="mb-2 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+                  Visible Columns
+                </p>
+                <div className="space-y-1.5">
+                  {TOGGLEABLE_COLUMNS.map((col) => {
+                    const checked = columnVisibility[col.id] !== false;
+                    return (
+                      <label key={col.id} className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink-secondary">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setColumnVisibility((prev) => ({ ...prev, [col.id]: e.target.checked }))
+                          }
+                          className="accent-accent"
+                        />
+                        {col.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
         <FilterGroup label="DEX">
           <FilterChip active={dex === ''} onClick={() => update({ dex: null })}>
@@ -299,6 +449,24 @@ export function PoolExplorerView() {
               </FilterChip>
             ))}
           </FilterGroup>
+          <FilterGroup label="Min 24h txns">
+            {TXN_PRESETS.map((preset) => (
+              <FilterChip key={preset.id} active={txns.id === preset.id} onClick={() => update({ txns: preset.id })}>
+                {preset.label}
+              </FilterChip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label="LP events">
+            {EVENTS_OPTIONS.map((o) => (
+              <FilterChip
+                key={o.label}
+                active={hasLiquidityEvents === o.value}
+                onClick={() => update({ events: o.value || null })}
+              >
+                {o.label}
+              </FilterChip>
+            ))}
+          </FilterGroup>
           <FilterGroup label="Status">
             {STATUS_OPTIONS.map((o) => (
               <FilterChip key={o.label} active={status === o.value} onClick={() => update({ status: o.value || null })}>
@@ -310,19 +478,63 @@ export function PoolExplorerView() {
         {filtersActive ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
             {search ? (
-              <button
-                type="button"
-                onClick={() => update({ search: null })}
-                className="inline-flex h-7 items-center gap-1 rounded-md bg-surface px-2 text-[12px] font-medium text-ink"
-              >
-                “{search}”
-                <X className="size-3" aria-hidden="true" />
-                <span className="sr-only">Clear search</span>
-              </button>
+              <ActiveFilterPill label={`“${search}”`} clearLabel="Clear search" onClear={() => update({ search: null })} />
+            ) : null}
+            {dex ? (
+              <ActiveFilterPill
+                label={`DEX: ${trackedDexes.find((d) => d.dexId === dex)?.name ?? dex}`}
+                clearLabel="Clear DEX filter"
+                onClear={() => update({ dex: null })}
+              />
+            ) : null}
+            {age.id !== 'any' ? (
+              <ActiveFilterPill label={`Age: ${age.label}`} clearLabel="Clear age filter" onClear={() => update({ age: null })} />
+            ) : null}
+            {reserve.id !== 'any' ? (
+              <ActiveFilterPill
+                label={`Reserve: ${reserve.label}`}
+                clearLabel="Clear reserve filter"
+                onClear={() => update({ reserve: null })}
+              />
+            ) : null}
+            {volume.id !== 'any' ? (
+              <ActiveFilterPill
+                label={`24h vol: ${volume.label}`}
+                clearLabel="Clear volume filter"
+                onClear={() => update({ volume: null })}
+              />
+            ) : null}
+            {txns.id !== 'any' ? (
+              <ActiveFilterPill label={`24h txns: ${txns.label}`} clearLabel="Clear txns filter" onClear={() => update({ txns: null })} />
+            ) : null}
+            {hasLiquidityEvents ? (
+              <ActiveFilterPill
+                label={`LP events: ${hasLiquidityEvents === 'true' ? 'Covered' : 'Not covered'}`}
+                clearLabel="Clear LP events filter"
+                onClear={() => update({ events: null })}
+              />
+            ) : null}
+            {status ? (
+              <ActiveFilterPill
+                label={`Status: ${STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status}`}
+                clearLabel="Clear status filter"
+                onClear={() => update({ status: null })}
+              />
             ) : null}
             <button
               type="button"
-              onClick={() => update({ search: null, dex: null, status: null, age: null, reserve: null, volume: null })}
+              onClick={() =>
+                update({
+                  search: null,
+                  dex: null,
+                  status: null,
+                  age: null,
+                  reserve: null,
+                  volume: null,
+                  txns: null,
+                  events: null,
+                })
+              }
               className="h-7 rounded-md px-2 text-[12px] font-medium text-muted hover:bg-surface hover:text-ink"
             >
               Clear all filters
@@ -331,7 +543,7 @@ export function PoolExplorerView() {
         ) : null}
       </div>
 
-      <section className="overflow-hidden rounded-lg border border-border bg-surface-raised">
+      <section className="overflow-hidden rounded-2xl bg-surface-raised shadow-card">
         {/* Sorting for the card layout, where there are no column headers. */}
         <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 md:hidden">
           <label htmlFor="pool-sort" className="text-[12px] text-muted">
@@ -371,14 +583,33 @@ export function PoolExplorerView() {
             />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState
-            title={filtersActive ? 'No pools match these filters' : 'No pools yet'}
-            description={
-              filtersActive
-                ? 'Try a broader age or reserve range, or a different pair spelling.'
-                : 'DEX registry sync and pool discovery fill this table.'
-            }
-          />
+          pagination && pagination.total > 0 && page > pagination.totalPages ? (
+            <div className="flex flex-col items-center">
+              <EmptyState
+                compact
+                title={`Page ${formatCount(page)} is out of range`}
+                description={`There ${pagination.totalPages === 1 ? 'is only 1 page' : `are ${formatCount(pagination.totalPages)} pages`} for these filters.`}
+              />
+              <div className="-mt-4 pb-6">
+                <button
+                  type="button"
+                  onClick={() => update({ page: null }, false)}
+                  className="inline-flex h-8 items-center rounded-md border border-border bg-surface-raised px-3 text-[12px] font-medium text-ink hover:bg-surface"
+                >
+                  Go to page 1
+                </button>
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              title={filtersActive ? 'No pools match these filters' : 'No pools yet'}
+              description={
+                filtersActive
+                  ? 'Try a broader age or reserve range, or a different pair spelling.'
+                  : 'DEX registry sync and pool discovery fill this table.'
+              }
+            />
+          )
         ) : (
           <div className={poolsQuery.isFetching ? 'opacity-60 transition-opacity' : undefined}>
             <ul className="divide-y divide-border md:hidden">
@@ -464,6 +695,28 @@ export function PoolExplorerView() {
   );
 }
 
+function ActiveFilterPill({
+  label,
+  clearLabel,
+  onClear,
+}: {
+  label: string;
+  clearLabel: string;
+  onClear: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      className="inline-flex h-7 items-center gap-1 rounded-md bg-surface px-2 text-[12px] font-medium text-ink hover:bg-border/50"
+    >
+      {label}
+      <X className="size-3" aria-hidden="true" />
+      <span className="sr-only">{clearLabel}</span>
+    </button>
+  );
+}
+
 /** Phone layout: one card per pool with every column of the table. */
 function PoolCard({ pool }: { pool: PoolSummaryDto }) {
   const split = buysSells(pool);
@@ -475,6 +728,7 @@ function PoolCard({ pool }: { pool: PoolSummaryDto }) {
             <p className="truncate text-[14px] font-medium text-ink [unicode-bidi:isolate]">{poolPairLabel(pool)}</p>
             <p className="mt-0.5 text-[12px] text-muted">
               {pool.dexName ?? pool.dexId} · {formatAgeDays(pool.ageDays)} old
+              {pool.poolCreatedAt ? ` · ${formatUtcDay(pool.poolCreatedAt.slice(0, 10))}` : ''}
             </p>
           </div>
           <StatusBadge status={pool.activityStatus} />
@@ -495,6 +749,12 @@ function PoolCard({ pool }: { pool: PoolSummaryDto }) {
             </dd>
           </div>
         </dl>
+        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted">
+          <span className="truncate font-mono">{truncateAddress(pool.address, 4)}</span>
+          <span className="shrink-0 font-mono tabular-nums" title={formatUtcTimestamp(pool.lastSeenAt)}>
+            Observed {formatRelativeTime(pool.lastSeenAt)}
+          </span>
+        </div>
       </Link>
     </li>
   );

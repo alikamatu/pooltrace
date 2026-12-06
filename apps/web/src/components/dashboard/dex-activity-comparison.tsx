@@ -1,7 +1,7 @@
 'use client';
 
 import type { DexComparisonResponse } from '@pooltrace/contracts';
-import { formatCount, formatPercent, formatUsd, formatUsdCompact } from '../../lib/formatters';
+import { formatCount, formatPercent, formatRateWithCount, formatUsd, formatUsdCompact } from '../../lib/formatters';
 import { dexColor, type DexSeries } from '../charts/dex-series';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -54,10 +54,13 @@ export function DexActivityComparison({
               <div className="col-span-2 md:col-span-1">
                 <div className="flex items-center gap-2">
                   <RateBar rate={rate} low={ci?.lowPct ?? null} high={ci?.highPct ?? null} color={dexColor(series, d.dexId)} />
-                  <span className="w-12 shrink-0 text-right font-mono text-[13px] tabular-nums text-ink">{formatPercent(rate)}</span>
+                  <span className="shrink-0 text-right font-mono text-[12px] tabular-nums text-ink">
+                    {formatRateWithCount(rate, d.activePools, d.sampleSize)}
+                  </span>
                 </div>
                 <p className="mt-1 font-mono text-[11px] tabular-nums text-muted">
-                  {ci ? `${formatPercent(ci.lowPct)}–${formatPercent(ci.highPct)}` : '—'} · n={formatCount(d.sampleSize)}
+                  {ci ? `${formatPercent(ci.lowPct)}–${formatPercent(ci.highPct)}` : '—'}
+                  {` · ${formatCount(d.unclassifiablePools)} unclassifiable`}
                 </p>
               </div>
               <Figure label="Active / pools" value={`${formatCount(d.activePools)} / ${formatCount(d.totalPools)}`} />

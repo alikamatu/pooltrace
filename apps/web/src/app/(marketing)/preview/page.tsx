@@ -1,4 +1,5 @@
 import { Container } from '../../../components/marketing/container';
+import { Reveal } from '../../../components/marketing/motion';
 import { ClosingBand, PageIntro } from '../../../components/marketing/page-intro';
 import { PreviewStudio } from '../../../components/marketing/preview-studio';
 import { SAMPLE_NOTE } from '../../../components/marketing/sample-book';
@@ -15,20 +16,24 @@ export default function PreviewPage() {
     <>
       <PageIntro
         eyebrow="Preview"
-        title="A sample book, not a market reading."
-        lede="Filter, sort, and inspect six fictional rows. The status of each row is the real classification rule applied to made-up inputs. Nothing on this page is a CoinGecko observation."
+        title="A Sample Book, Not A Market Reading."
+        lede="Filter, sort, and inspect six fictional rows. Each row's status comes from the real activity gate rules applied to sample inputs — nothing on this page is a CoinGecko observation."
       />
-      <Container className="py-12 sm:py-16">
-        <p className="mb-6 max-w-3xl rounded-lg border border-border bg-surface px-4 py-3 text-[13px] leading-6 text-ink-secondary">
-          {SAMPLE_NOTE} Open the app for pools the ingestion worker has actually stored.
-        </p>
-        <PreviewStudio />
-      </Container>
+      <section className="py-8 sm:py-14">
+        <Container>
+          <Reveal>
+            <p className="mb-8 max-w-3xl rounded-2xl bg-surface px-5 py-4 text-[14px] leading-6 text-ink-secondary">
+              {SAMPLE_NOTE} Open the live app for pools the ingestion worker has persisted.
+            </p>
+            <PreviewStudio />
+          </Reveal>
+        </Container>
+      </section>
       <ClosingBand
-        title="Ready for live observations?"
-        body="The explorer, overview, and analytics read the PoolTrace API. If ingestion has not run, those screens say so instead of inventing a figure."
-        primary={{ href: '/app/pools', label: 'Open pool explorer' }}
-        secondary={{ href: '/app', label: 'Open overview' }}
+        title="Ready For Live Observations?"
+        body="Overview, Pool Explorer, and Analytics read directly from the PoolTrace API with real freshness clocks and coverage warnings."
+        primary={{ href: '/app/pools', label: 'Open Pool Explorer' }}
+        secondary={{ href: '/app', label: 'Open Overview' }}
       />
     </>
   );

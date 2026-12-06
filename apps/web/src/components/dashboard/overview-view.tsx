@@ -4,20 +4,25 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
   useDexComparisonQuery,
+  useGlobalLiquidityEventsQuery,
   useMarketActivityQuery,
   useOverviewQuery,
+  usePoolsQuery,
+  useVolumeTrendQuery,
 } from '../../hooks/use-pooltrace-queries';
 import { errorMessage } from '../../lib/errors';
 import {
   formatCount,
   formatPercent,
+  formatRateWithCount,
   formatRelativeTime,
   formatUsd,
   formatUsdCompact,
   formatUtcDay,
   formatUtcTimestamp,
-  isStaleTimestamp,
 } from '../../lib/formatters';
+import { poolHref, poolPairLabel } from '../../lib/pools';
+import { VolumeTrendChart } from '../analytics/volume-trend-chart';
 import { dexSeries } from '../charts/dex-series';
 import { LpFlowChart } from '../charts/lp-flow-chart';
 import { PoolCreationChart } from '../charts/pool-creation-chart';
@@ -27,11 +32,11 @@ import {
   ErrorNotice,
   KpiSkeleton,
   Panel,
-  StaleNotice,
   TableSkeleton,
 } from '../ui/data-state';
 import { PageHeader } from '../ui/page-header';
 import { Segmented } from '../ui/segmented';
+import { DataFreshness, SyncStaleBanner } from './data-freshness';
 import { DexActivityComparison } from './dex-activity-comparison';
 import { KpiCard } from './kpi-card';
 import { RecentActivityFeed } from './recent-activity-feed';
@@ -48,7 +53,20 @@ export function OverviewView() {
   const [range, setRange] = useState<Range>('30');
   const overview = useOverviewQuery(NETWORK);
   const activity = useMarketActivityQuery(NETWORK, Number(range));
+  const volume = useVolumeTrendQuery(NETWORK, Number(range));
   const comparison = useDexComparisonQuery(NETWORK);
+  const topActivePools = usePoolsQuery({
+    network: NETWORK,
+    status: 'active',
+    sort: 'volume24hUsd',
+    order: 'desc',
+    limit: 5,
+  });
+  const largeRemovals = useGlobalLiquidityEventsQuery({
+    network: NETWORK,
+    kind: 'remove',
+    limit: 5,
+  });
 
   const data = overview.data;
   const market = activity.data;
@@ -66,7 +84,7 @@ export function OverviewView() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Market overview"
+        title="Market Overview"
         description="PoolTrace follows new Solana liquidity pools from creation, classifies which are still actively traded, and measures their reserves, volume and LP flow from stored observations."
         meta={
           data ? (
@@ -93,18 +111,7 @@ export function OverviewView() {
         />
       ) : null}
 
-      {data && !data.lastSuccessfulSyncAt ? (
-        <StaleNotice
-          title="No successful sync yet"
-          detail="Figures stay blank until the ingestion worker records observations. Unknown amounts are shown as an em dash."
-        />
-      ) : null}
-      {data?.lastSuccessfulSyncAt && isStaleTimestamp(data.lastSuccessfulSyncAt) ? (
-        <StaleNotice
-          title="Observations may be stale"
-          detail={`Last successful sync was ${formatRelativeTime(data.lastSuccessfulSyncAt)}.`}
-        />
-      ) : null}
+      <SyncStaleBanner />
 
       {overview.isLoading ? (
         <KpiSkeleton count={6} />
@@ -123,8 +130,12 @@ export function OverviewView() {
           />
           <KpiCard
             label="Active pool rate"
-            value={formatPercent(data?.activity.activityRate)}
-            hint={data ? `${formatCount(data.activePools)} of ${formatCount(classifiable)} classifiable pools` : undefined}
+            wrap
+            value={
+              data
+                ? formatRateWithCount(data.activity.activityRate, data.activePools, classifiable)
+                : '—'
+            }
           />
           <KpiCard
             label="Observed reserves"
@@ -158,9 +169,62 @@ export function OverviewView() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+      {data && data.trackedPools > 0 ? (
+        <Panel
+          title="Active vs Inactive Pool Distribution"
+          description={`Classification across all ${formatCount(data.trackedPools)} tracked Solana pools. Unclassifiable pools are excluded from the activity-rate denominator.`}
+          action={
+            <Link
+              href="/app/lifecycle"
+              className="text-[12px] font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Lifecycle Intelligence
+            </Link>
+          }
+        >
+          {(() => {
+            const total = data.trackedPools;
+            const activePct = (data.activePools / total) * 100;
+            const inactivePct = (data.activity.inactive / total) * 100;
+            const unknownPct = (data.unclassifiablePools / total) * 100;
+            return (
+              <div className="space-y-3">
+                <div className="flex h-3 overflow-hidden rounded-full bg-surface">
+                  <span className="h-full bg-success" style={{ width: `${activePct}%` }} />
+                  <span className="h-full bg-danger/80" style={{ width: `${inactivePct}%` }} />
+                  <span className="h-full bg-border-strong" style={{ width: `${unknownPct}%` }} />
+                </div>
+                <div className="grid grid-cols-1 gap-2 text-[12.5px] sm:grid-cols-3">
+                  <p className="flex items-center gap-2 text-ink">
+                    <span className="size-2.5 rounded-full bg-success" aria-hidden />
+                    <span>
+                      <strong>Active:</strong> {formatPercent(activePct)} ({formatCount(data.activePools)} / {formatCount(total)})
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-2 text-ink-secondary">
+                    <span className="size-2.5 rounded-full bg-danger/80" aria-hidden />
+                    <span>
+                      <strong>Inactive:</strong> {formatPercent(inactivePct)} ({formatCount(data.activity.inactive)} / {formatCount(total)})
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-2 text-muted">
+                    <span className="size-2.5 rounded-full bg-border-strong" aria-hidden />
+                    <span>
+                      <strong>Unclassifiable:</strong> {formatPercent(unknownPct)} ({formatCount(data.unclassifiablePools)} / {formatCount(total)})
+                    </span>
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
+        </Panel>
+      ) : null}
+
+      <DataFreshness />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div>
-          <h2 className="text-[15px] font-medium tracking-[-0.01em] text-ink">Activity over time</h2>
+          <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-ink">Activity Over Time</h2>
           <p className="mt-0.5 text-[12px] text-muted">
             {market ? `${formatUtcDay(market.windowStart)} – ${formatUtcDay(market.windowEnd)} · daily, UTC` : 'Daily, UTC'}
           </p>
@@ -189,13 +253,21 @@ export function OverviewView() {
         </Panel>
 
         <Panel
-          title="Liquidity added vs removed"
+          title="Liquidity Added vs Removed"
           description={
             market
               ? `LP events on ${formatCount(market.lpFlow.coveredPools)} pools with complete event history${
                   market.lpFlow.uncoveredPools > 0 ? ` (${formatCount(market.lpFlow.uncoveredPools)} not yet covered)` : ''
                 }, valued at price-checked USD.`
               : 'Daily LP additions and removals.'
+          }
+          action={
+            <Link
+              href="/app/liquidity-flows"
+              className="text-[12px] font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Liquidity Flows
+            </Link>
           }
         >
           {activity.isLoading ? (
@@ -216,10 +288,122 @@ export function OverviewView() {
         </Panel>
       </div>
 
+      <Panel title="Trading Volume Trend" description="Daily USD volume from stored OHLCV candles across tracked DEXs.">
+        {volume.isLoading ? (
+          <ChartSkeleton />
+        ) : !volume.data || volume.data.poolsWithDailyCandles === 0 ? (
+          <EmptyState
+            compact
+            title="No daily candles in this range"
+            description="Volume trends appear as daily OHLCV candles are persisted."
+          />
+        ) : (
+          <VolumeTrendChart data={volume.data} series={series} />
+        )}
+      </Panel>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Panel
+          title="Most Active Pools"
+          description="Active pools ranked by latest observed 24h trading volume."
+          action={
+            <Link
+              href="/app/pools?status=active&sort=volume24hUsd&order=desc"
+              className="text-[12px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+            >
+              All active pools
+            </Link>
+          }
+          bleed
+        >
+          {topActivePools.isLoading ? (
+            <TableSkeleton rows={5} />
+          ) : !topActivePools.data || topActivePools.data.data.length === 0 ? (
+            <EmptyState compact title="No active pools" description="Active pools appear once fresh snapshots clear all three gates." />
+          ) : (
+            <ul className="divide-y divide-border/70">
+              {topActivePools.data.data.map((pool) => (
+                <li key={pool.id}>
+                  <Link
+                    href={poolHref(pool.networkId, pool.address)}
+                    className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-surface/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-medium text-ink [unicode-bidi:isolate]">
+                        {poolPairLabel(pool)}
+                      </p>
+                      <p className="text-[12px] text-muted">{pool.dexName ?? pool.dexId}</p>
+                    </div>
+                    <div className="shrink-0 text-right font-mono text-[12.5px] tabular-nums">
+                      <p className="text-ink">{formatUsdCompact(pool.latestSnapshot?.volume24hUsd)} vol</p>
+                      <p className="text-[11px] text-muted">{formatUsdCompact(pool.latestSnapshot?.reserveUsd)} res</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          title="Recent Liquidity Removals"
+          description="Latest persisted LP withdrawal events across supported DEXs."
+          action={
+            <Link
+              href="/app/liquidity-flows?kind=remove"
+              className="text-[12px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+            >
+              Inspect removals
+            </Link>
+          }
+          bleed
+        >
+          {largeRemovals.isLoading ? (
+            <TableSkeleton rows={5} />
+          ) : !largeRemovals.data || largeRemovals.data.data.length === 0 ? (
+            <EmptyState compact title="No LP removals recorded" description="Withdrawal events appear here once event sync runs." />
+          ) : (
+            <ul className="divide-y divide-border/70">
+              {largeRemovals.data.data.map((ev) => (
+                <li key={ev.id}>
+                  <Link
+                    href={poolHref(NETWORK, ev.poolAddress)}
+                    className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-surface/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-medium text-ink [unicode-bidi:isolate]">
+                        {ev.poolName ?? ev.poolAddress.slice(0, 12)}
+                      </p>
+                      <p className="text-[12px] text-muted">
+                        {ev.dexName ?? ev.dexId} · {formatRelativeTime(ev.blockTimestamp)}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right font-mono text-[12.5px] tabular-nums">
+                      <p className="text-flow-remove">
+                        {ev.effectiveUsd ? `-${formatUsdCompact(ev.effectiveUsd)}` : 'Unvalued'}
+                      </p>
+                      <p className="text-[11px] text-muted">{formatUtcTimestamp(ev.blockTimestamp)}</p>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
       <div className="space-y-4">
         <Panel
           title="DEX activity comparison"
           description="The same activity definition applied to each DEX's tracked pools, with 95% intervals."
+          action={
+            <Link
+              href="/app/dex-comparison"
+              className="text-[12px] font-medium text-accent underline-offset-2 hover:underline"
+            >
+              DEX Comparison
+            </Link>
+          }
         >
           {comparison.isLoading ? (
             <TableSkeleton rows={3} />
@@ -233,6 +417,14 @@ export function OverviewView() {
         <Panel
           title="Recent pool activity"
           description="Newest pool launches and LP events across tracked pools."
+          action={
+            <Link
+              href="/app/pools"
+              className="text-[12px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+            >
+              Browse all pools
+            </Link>
+          }
           bleed
         >
           {activity.isLoading ? (

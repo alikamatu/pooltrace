@@ -18,6 +18,7 @@ import { ChartNote } from '../ui/chart-note';
 import { ChartSkeleton, EmptyState, ErrorNotice, Panel, TableSkeleton } from '../ui/data-state';
 import { PageHeader } from '../ui/page-header';
 import { Segmented } from '../ui/segmented';
+import { SyncStaleBanner } from '../dashboard/data-freshness';
 import { ActivityRateChart } from './activity-rate-chart';
 import { CohortOverview } from './cohort-overview';
 import { CoverageSummary } from './coverage-summary';
@@ -70,9 +71,11 @@ export function AnalyticsView() {
         }
       />
 
+      <SyncStaleBanner showDetailsLink />
+
       <section aria-labelledby="rates-heading" className="space-y-3">
-        <h2 id="rates-heading" className="text-[15px] font-medium text-ink">
-          Activity rates by pool age
+        <h2 id="rates-heading" className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
+          Activity Rates By Pool Age
         </h2>
         <CohortOverview
           cohorts={[
@@ -106,8 +109,8 @@ export function AnalyticsView() {
       <section aria-labelledby="trends-heading" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="trends-heading" className="text-[15px] font-medium text-ink">
-              Trends over time
+            <h2 id="trends-heading" className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
+              Trends Over Time
             </h2>
             <p className="mt-0.5 text-[12px] text-muted">
               {m ? `${formatUtcDay(m.windowStart)} – ${formatUtcDay(m.windowEnd)} · daily, UTC` : 'Daily, UTC'}
@@ -187,8 +190,8 @@ export function AnalyticsView() {
       </section>
 
       <section aria-labelledby="structure-heading" className="space-y-3">
-        <h2 id="structure-heading" className="text-[15px] font-medium text-ink">
-          Market structure
+        <h2 id="structure-heading" className="text-[18px] font-semibold tracking-[-0.02em] text-ink">
+          Market Structure
         </h2>
         <Panel title="Reserve distribution" description="Tracked pools by current reserve, per DEX.">
           {reserves.isLoading ? (

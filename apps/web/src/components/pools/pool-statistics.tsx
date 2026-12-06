@@ -122,9 +122,9 @@ export function PoolActivityAssessment({
           const failed = a.failedCriteria.includes(row.key);
           const state = !classified ? 'unknown' : failed ? 'fail' : 'pass';
           return (
-            <li key={row.key} className="flex items-center gap-3 px-3 py-2 text-[12px]">
+            <li key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12px] sm:flex-nowrap">
               <CriterionIcon state={state} />
-              <span className="w-32 shrink-0 text-ink-secondary">{row.label}</span>
+              <span className="w-28 shrink-0 text-ink-secondary sm:w-32">{row.label}</span>
               <span className="min-w-0 flex-1 truncate font-mono tabular-nums text-ink">{row.value}</span>
               <span className="shrink-0 font-mono tabular-nums text-muted">needs {row.rule}</span>
             </li>

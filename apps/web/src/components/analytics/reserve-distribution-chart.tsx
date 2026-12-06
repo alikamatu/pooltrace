@@ -29,6 +29,7 @@ export function ReserveDistributionChart({ data, series }: { data: ReserveDistri
   });
   const below = rows.filter((r) => r.belowFloor);
   const belowPools = below.reduce((n, r) => n + r.pools, 0);
+  const top10Count = data.poolsWithReserve > 0 ? Math.ceil(data.poolsWithReserve * 0.1) : 0;
   const last = series.length - 1;
 
   return (
@@ -36,7 +37,11 @@ export function ReserveDistributionChart({ data, series }: { data: ReserveDistri
       <dl className="grid grid-cols-2 gap-3 border-b border-border pb-3 sm:grid-cols-4">
         <Stat label="Median reserve" value={formatUsd(data.medianReserveUsd)} />
         <Stat label="Total observed" value={formatUsdCompact(data.totalReserveUsd)} exact={formatUsd(data.totalReserveUsd)} />
-        <Stat label="Held by top 10%" value={data.top10PctShare === null ? '—' : `${data.top10PctShare.toFixed(1)}%`} />
+        <Stat
+          label="Held by top 10%"
+          value={data.top10PctShare === null ? '—' : `${data.top10PctShare.toFixed(1)}%`}
+          sub={data.top10PctShare !== null ? `top ${formatCount(top10Count)} / ${formatCount(data.poolsWithReserve)} pools` : undefined}
+        />
         <Stat
           label={`Below ${formatUsdCompact(data.activeMinReserveUsd)}`}
           value={`${formatCount(belowPools)} of ${formatCount(data.poolsWithReserve)}`}
@@ -122,13 +127,14 @@ export function ReserveDistributionChart({ data, series }: { data: ReserveDistri
   );
 }
 
-function Stat({ label, value, exact }: { label: string; value: string; exact?: string }) {
+function Stat({ label, value, exact, sub }: { label: string; value: string; exact?: string; sub?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">{label}</dt>
       <dd className="mt-1 truncate font-mono text-[15px] tabular-nums text-ink" title={exact}>
         {value}
       </dd>
+      {sub ? <dd className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-muted">{sub}</dd> : null}
     </div>
   );
 }

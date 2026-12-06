@@ -62,6 +62,30 @@ export const SyncResourceStatusDtoSchema = z.object({
 
 export type SyncResourceStatusDto = z.infer<typeof SyncResourceStatusDtoSchema>;
 
+/** Whether a sync feed is inside its expected update window. */
+export const DataFreshnessStatusSchema = z.enum(['fresh', 'stale', 'unavailable']);
+
+export type DataFreshnessStatus = z.infer<typeof DataFreshnessStatusSchema>;
+
+/**
+ * One product feed rolled up from per-resource sync state.
+ * Status is unavailable when nothing has ever succeeded, stale when the newest
+ * success is older than expectedWindowMinutes, and fresh otherwise.
+ */
+export const SyncFreshnessRollupSchema = z.object({
+  id: z.enum(['poolDiscovery', 'snapshots', 'liquidityEvents', 'ohlcv']),
+  label: z.string(),
+  status: DataFreshnessStatusSchema,
+  lastSuccessfulAt: z.string().datetime().nullable(),
+  ageMinutes: z.number().nonnegative().nullable(),
+  expectedWindowMinutes: z.number().int().positive(),
+  resourceCount: z.number().int().nonnegative(),
+  failedResources: z.number().int().nonnegative(),
+  emptyResources: z.number().int().nonnegative(),
+});
+
+export type SyncFreshnessRollup = z.infer<typeof SyncFreshnessRollupSchema>;
+
 export const SyncStatusResponseSchema = z.object({
   totalResources: z.number().int().nonnegative(),
   healthyResources: z.number().int().nonnegative(),
@@ -75,6 +99,8 @@ export const SyncStatusResponseSchema = z.object({
   failingOrPartialResources: z.number().int().nonnegative(),
   totalApiRequestsLast24h: z.number().int().nonnegative(),
   lastSuccessfulSyncAt: z.string().datetime().nullable(),
+  /** Pool discovery, snapshots, liquidity events, and OHLCV, in that order. */
+  freshness: z.array(SyncFreshnessRollupSchema),
   resources: z.array(SyncResourceStatusDtoSchema),
   asOf: z.string().datetime(),
 });

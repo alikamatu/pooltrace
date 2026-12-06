@@ -1,6 +1,11 @@
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { PoolEventsResponse } from '@pooltrace/contracts';
+import {
+  GlobalLiquidityEventsQuerySchema,
+  type GlobalLiquidityEventsQuery,
+  type GlobalLiquidityEventsResponse,
+  type PoolEventsResponse,
+} from '@pooltrace/contracts';
 import {
   PoolEventsQuerySchema,
   PoolPathParamsSchema,
@@ -30,5 +35,25 @@ export class LiquidityEventsController {
       query.page,
       query.limit,
     );
+  }
+}
+
+@ApiTags('liquidity-events')
+@Controller('liquidity-events')
+export class GlobalLiquidityEventsController {
+  constructor(
+    @Inject(LiquidityEventsService)
+    private readonly liquidityEventsService: LiquidityEventsService,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Global paginated liquidity add/remove event explorer across tracked pools',
+  })
+  async listAll(
+    @Query(new ZodValidationPipe(GlobalLiquidityEventsQuerySchema))
+    query: GlobalLiquidityEventsQuery,
+  ): Promise<GlobalLiquidityEventsResponse> {
+    return this.liquidityEventsService.listGlobalEvents(query);
   }
 }

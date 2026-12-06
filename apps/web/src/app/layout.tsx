@@ -1,22 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { QueryProvider } from '../components/layout/query-provider';
 import { ThemeProvider } from '../components/theme/theme-provider';
 import { themeInitScript } from '../components/theme/theme-script';
 import '../styles/globals.css';
-
-const geistSans = Geist({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-geist-sans',
-});
-
-const geistMono = Geist_Mono({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-geist-mono',
-});
 
 const description =
   'Which Solana pools survive after launch? Track liquidity and measure activity across PumpSwap and Meteora DAMM v2 using the CoinGecko Onchain API.';
@@ -71,7 +58,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>

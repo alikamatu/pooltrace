@@ -112,8 +112,8 @@ function Li({ label, value }: { label: string; value: number }) {
 
 function Block({ term, children }: { term: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-md border border-border px-3 py-2.5">
-      <dt className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">{term}</dt>
+    <div className="min-w-0 rounded-xl bg-surface px-4 py-3">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{term}</dt>
       <dd className="mt-1">{children}</dd>
     </div>
   );

@@ -7,6 +7,7 @@ export function KpiCard({
   title,
   tone = 'default',
   direction,
+  wrap = false,
 }: {
   label: string;
   value: string;
@@ -16,18 +17,24 @@ export function KpiCard({
   tone?: 'default' | 'accent' | 'danger';
   /** Flow direction, shown as an icon and a spoken label (never color alone). */
   direction?: 'in' | 'out';
+  /** Keep a long value, such as a rate with its denominator, on screen. */
+  wrap?: boolean;
 }) {
   const valueColor =
     tone === 'accent' ? 'text-accent' : tone === 'danger' ? 'text-danger' : 'text-ink';
   const Arrow = direction === 'in' ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className="flex h-full min-w-0 flex-col rounded-lg border border-border bg-surface-raised px-4 py-3">
-      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">
+    <div className="card-elevated flex h-full min-w-0 flex-col rounded-2xl px-5 py-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
         {label}
       </p>
       <p
-        className={`mt-2 flex items-center gap-1 truncate font-mono text-[22px] font-medium leading-none tracking-[-0.03em] tabular-nums sm:text-[26px] ${valueColor}`}
+        className={`mt-2 flex items-center gap-1 font-mono font-medium tracking-[-0.03em] tabular-nums ${
+          wrap
+            ? 'text-[15px] leading-snug'
+            : 'truncate text-[22px] leading-none sm:text-[26px]'
+        } ${valueColor}`}
         title={title}
       >
         {direction ? (
@@ -39,7 +46,7 @@ export function KpiCard({
             <span className="sr-only">{direction === 'in' ? 'Net inflow' : 'Net outflow'}</span>
           </>
         ) : null}
-        <span className="truncate">{value}</span>
+        <span className={wrap ? '' : 'truncate'}>{value}</span>
       </p>
       {hint ? (
         <p className="mt-auto pt-2 text-[12px] leading-4 text-muted">{hint}</p>

@@ -2,7 +2,7 @@
 
 import type { PoolDetailDto, TokenSummary } from '@pooltrace/contracts';
 import { useState } from 'react';
-import { formatCount, formatUsd, formatUtcTimestamp, truncateAddress } from '../../lib/formatters';
+import { formatCount, formatUsd, formatUsdCompact, formatUtcTimestamp, truncateAddress } from '../../lib/formatters';
 import { displayLabel } from '../../lib/pools';
 import { CopyButton } from '../ui/copy-button';
 import { Panel } from '../ui/data-state';
@@ -43,11 +43,15 @@ export function PoolComposition({ pool }: { pool: PoolDetailDto }) {
         />
       </div>
 
-      {split !== null ? (
+      {split !== null && baseUsd !== null && quoteUsd !== null ? (
         <div className="mt-4">
-          <div className="flex justify-between text-[11px] text-muted">
-            <span>Base side {split.toFixed(1)}%</span>
-            <span>Quote side {(100 - split).toFixed(1)}%</span>
+          <div className="flex flex-wrap justify-between gap-2 text-[11px] text-muted">
+            <span>
+              Base side {split.toFixed(1)}% ({formatUsdCompact(baseUsd)} / {formatUsdCompact(baseUsd + quoteUsd)})
+            </span>
+            <span>
+              Quote side {(100 - split).toFixed(1)}% ({formatUsdCompact(quoteUsd)})
+            </span>
           </div>
           <div
             className="mt-1 flex h-2 overflow-hidden rounded-full bg-surface"
@@ -97,8 +101,8 @@ function TokenCard({
   liquidityUsd?: string | null;
 }) {
   return (
-    <div className="rounded-lg border border-border px-3 py-3">
-      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted">{role}</p>
+    <div className="rounded-xl bg-surface px-4 py-3.5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{role}</p>
       <div className="mt-2 flex items-center gap-2.5">
         <TokenMark token={token} />
         <div className="min-w-0">

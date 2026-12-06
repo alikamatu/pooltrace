@@ -1,6 +1,6 @@
 import type { CohortKey, DexComparisonItem, DexComparisonResponse, DexPairComparison } from '@pooltrace/contracts';
 import type { ReactNode } from 'react';
-import { formatCount, formatPercent, formatUsd, formatUsdCompact } from '../../lib/formatters';
+import { formatCount, formatPercent, formatRateWithCount, formatUsd, formatUsdCompact } from '../../lib/formatters';
 import { dexColor, type DexSeries } from '../charts/dex-series';
 import { ChartNote } from '../ui/chart-note';
 
@@ -40,10 +40,10 @@ export function DexComparison({ data, series }: { data: DexComparisonResponse; s
       hint: '95% CI · n',
       cell: (d) => (
         <>
-          {formatPercent(d.activityRate)}
+          {formatRateWithCount(d.activityRate, d.activePools, d.sampleSize)}
           <Sub>
-            {d.activityRateCi95 ? `${formatPercent(d.activityRateCi95.lowPct)}–${formatPercent(d.activityRateCi95.highPct)}` : '—'} · n=
-            {formatCount(d.sampleSize)}
+            {d.activityRateCi95 ? `${formatPercent(d.activityRateCi95.lowPct)}–${formatPercent(d.activityRateCi95.highPct)}` : '—'}
+            {` · ${formatCount(d.unclassifiablePools)} unclassifiable`}
           </Sub>
         </>
       ),
@@ -55,9 +55,9 @@ export function DexComparison({ data, series }: { data: DexComparisonResponse; s
         const c = cohortCell(d, key);
         return (
           <>
-            {formatPercent(c?.activityRatePct)}
+            {formatRateWithCount(c?.activityRatePct, c?.activePools, c?.sampleSize)}
             <Sub>
-              n={formatCount(c?.sampleSize)}
+              {c ? `${formatCount(c.inactivePools)} inactive · ${formatCount(c.unclassifiablePools)} unclassifiable` : '—'}
               {c && !c.sampleAdequate ? ' · small sample' : ''}
             </Sub>
           </>
@@ -85,7 +85,8 @@ export function DexComparison({ data, series }: { data: DexComparisonResponse; s
         <>
           {share(d.coverage.lpEventsSyncedShare)} · {share(d.coverage.ohlcvSyncedShare)}
           <Sub>
-            {formatCount(d.coverage.lpEventsSyncedPools)} · {formatCount(d.coverage.ohlcvSyncedPools)} pools
+            {formatCount(d.coverage.lpEventsSyncedPools)}/{formatCount(d.totalPools)} ·{' '}
+            {formatCount(d.coverage.ohlcvSyncedPools)}/{formatCount(d.totalPools)} pools
           </Sub>
         </>
       ),
@@ -141,7 +142,7 @@ export function DexComparison({ data, series }: { data: DexComparisonResponse; s
                 >
                   {VERDICT_LABEL[c.verdict]}
                 </span>
-                <span className="text-[12px] leading-5 text-ink-secondary">{explain(c, nameOf)}</span>
+                <span className="text-[12px] leading-5 text-ink-secondary">{explain(c, nameOf, dexes)}</span>
               </li>
             ))}
           </ul>
@@ -157,10 +158,17 @@ export function DexComparison({ data, series }: { data: DexComparisonResponse; s
   );
 }
 
-function explain(c: DexPairComparison, nameOf: Map<string, string>): string {
+function activeCount(dexes: DexComparisonItem[], dexId: string, scope: DexPairComparison['scope']): number | null {
+  const item = dexes.find((dex) => dex.dexId === dexId);
+  if (!item) return null;
+  if (scope === 'allPools') return item.activePools;
+  return item.cohorts.find((cell) => cell.cohort === scope)?.activePools ?? null;
+}
+
+function explain(c: DexPairComparison, nameOf: Map<string, string>, dexes: DexComparisonItem[]): string {
   const a = nameOf.get(c.dexA) ?? c.dexA;
   const b = nameOf.get(c.dexB) ?? c.dexB;
-  const rates = `${a} ${formatPercent(c.rateAPct)} (n=${formatCount(c.sampleSizeA)}) vs ${b} ${formatPercent(c.rateBPct)} (n=${formatCount(c.sampleSizeB)})`;
+  const rates = `${a} ${formatRateWithCount(c.rateAPct, activeCount(dexes, c.dexA, c.scope), c.sampleSizeA)} vs ${b} ${formatRateWithCount(c.rateBPct, activeCount(dexes, c.dexB, c.scope), c.sampleSizeB)}`;
   const ci = c.differenceCi95
     ? `; gap ${c.differencePct?.toFixed(1)} pp, 95% CI ${c.differenceCi95.lowPct.toFixed(1)} to ${c.differenceCi95.highPct.toFixed(1)} pp`
     : '';

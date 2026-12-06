@@ -22,15 +22,15 @@ function MiniShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex bg-background text-left">
-      <aside className="hidden w-[168px] shrink-0 border-r border-border bg-surface p-3 sm:block">
+    <div className="flex bg-surface text-left">
+      <aside className="hidden w-[168px] shrink-0 bg-background p-3.5 sm:block">
         <Mark className="size-7 text-ink" />
-        <p className="mt-2 text-[13px] font-medium tracking-[-0.03em] text-ink">PoolTrace</p>
-        <ul className="mt-4 space-y-0.5">
+        <p className="mt-2 text-[13px] font-semibold tracking-[-0.02em] text-ink">PoolTrace</p>
+        <ul className="mt-4 space-y-1">
           {NAV.map((item) => (
             <li
               key={item}
-              className={`rounded-md px-2 py-1.5 text-[12px] font-medium ${
+              className={`rounded-xl px-2.5 py-1.5 text-[12px] font-medium ${
                 item === active ? 'bg-accent-soft text-accent' : 'text-ink-secondary'
               }`}
             >
@@ -39,16 +39,16 @@ function MiniShell({
           ))}
         </ul>
       </aside>
-      <div className="min-w-0 flex-1 p-3 sm:p-4">{children}</div>
+      <div className="min-w-0 flex-1 p-4 sm:p-5">{children}</div>
     </div>
   );
 }
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-lg border border-border bg-surface-raised px-3 py-2.5">
-      <p className="text-[10px] font-medium tracking-[0.06em] text-muted uppercase">{label}</p>
-      <p className="mt-1.5 font-mono text-[18px] font-medium tracking-[-0.03em] text-ink tabular-nums">
+    <div className="rounded-xl bg-surface-raised px-3 py-2.5 shadow-card">
+      <p className="text-[10px] font-semibold tracking-[0.06em] text-muted uppercase">{label}</p>
+      <p className="mt-1.5 font-mono text-[18px] font-semibold tracking-[-0.03em] text-ink tabular-nums">
         {value}
       </p>
       <p className="mt-1 text-[11px] leading-4 text-muted">{hint}</p>
@@ -84,8 +84,8 @@ function OverviewScreen() {
         />
         <Kpi label="Net LP event flow" value="—" hint="This sample book has no events" />
       </div>
-      <div className="mt-3 rounded-lg border border-border p-3">
-        <p className="text-[12px] font-medium text-ink">Cohort activity rate</p>
+      <div className="mt-3 rounded-xl bg-surface-raised p-3.5 shadow-card">
+        <p className="text-[12px] font-semibold text-ink">Cohort Activity Rate</p>
         <div className="mt-3 flex h-28 items-end gap-6">
           <Bar label="7d+" amount={samplePct(SAMPLE_OVERVIEW.activity7d)} height="75%" />
           <Bar label="30d+" amount={samplePct(SAMPLE_OVERVIEW.activity30d)} height="50%" />
@@ -151,15 +151,15 @@ function AnalyticsScreen() {
       <p className="mt-1 text-[12px] text-muted">
         Same age window on both DEXs, with the sample size written out.
       </p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {SAMPLE_DEXES.map((dex) => (
-          <div key={dex.name} className="rounded-lg border border-border p-3">
-            <p className="text-[13px] font-medium text-ink">{dex.name}</p>
-            <p className="mt-2 font-mono text-[22px] tracking-[-0.03em] text-ink tabular-nums">
-              {samplePct(dex.active7d / dex.classifiable7d)}
+          <div key={dex.name} className="rounded-xl bg-surface-raised p-4 shadow-card">
+            <p className="text-[13px] font-semibold text-ink">{dex.name}</p>
+            <p className="mt-2 font-mono text-[20px] font-semibold tracking-[-0.03em] text-ink tabular-nums">
+              {samplePct(dex.active7d / dex.classifiable7d)} ({dex.active7d} / {dex.classifiable7d} pools)
             </p>
             <p className="mt-1 text-[12px] text-muted">
-              7d+ activity · {dex.active7d}/{dex.classifiable7d} classifiable
+              7d+ activity rate
             </p>
             <p className="mt-2 text-[12px] text-ink-secondary">
               {dex.tracked} tracked · {dex.classifiable} classifiable · {dex.unclassifiable}{' '}
@@ -191,7 +191,7 @@ function DetailScreen() {
         <Kpi label="24h tx" value={sampleCount(pool.transactions24h)} hint="Buys + sells" />
         <Kpi label="Age" value={`${pool.ageDays}d`} hint="Counts in the 7d+ rate" />
       </dl>
-      <div className="mt-3 rounded-lg border border-border px-3 py-6 text-center">
+      <div className="mt-3 rounded-xl bg-surface-raised px-4 py-6 text-center shadow-card">
         <p className="text-[13px] font-medium text-ink">OHLCV</p>
         <p className="mt-1 text-[12px] text-muted">
           This sample book has no candles. The app chart uses observed closes only.

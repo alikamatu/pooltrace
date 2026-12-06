@@ -13,12 +13,12 @@ export function Freshness({
 }) {
   const known = Boolean(observedAt);
   const stale = isStaleTimestamp(observedAt);
-  const dot = !known ? 'bg-border-strong' : stale ? 'bg-faint' : 'bg-accent';
+  const dot = !known ? 'bg-border-strong' : stale ? 'bg-warning' : 'bg-success';
   const status = !known
-    ? '—'
+    ? 'Unavailable'
     : stale
       ? `Stale · ${formatRelativeTime(observedAt)}`
-      : formatRelativeTime(observedAt);
+      : `Fresh · ${formatRelativeTime(observedAt)}`;
 
   return (
     <div className="text-left sm:text-right">

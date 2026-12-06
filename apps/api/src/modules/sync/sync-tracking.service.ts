@@ -1,13 +1,130 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type {
+  DataFreshnessStatus,
   IngestionResultKind,
+  SyncFreshnessRollup,
   SyncResourceStatusDto,
   SyncRunDto,
   SyncStatusResponse,
 } from '@pooltrace/contracts';
+import type { AppEnvConfig } from '../../common/config/env.config';
 import { PrismaService } from '../../common/database/prisma.service';
 import { sanitizeErrorMessage } from '../../common/filters/http-exception.filter';
 import { logStructured } from '../../common/logging/structured-logger';
+import { defaultFreshnessPolicy } from '../analytics/calculations/readiness';
+
+/** OHLCV sync is a daily cron. Two missed days is the stale window. */
+const OHLCV_REFRESH_INTERVAL_MINUTES = 24 * 60;
+
+interface SyncCadence {
+  poolDiscoveryMinutes: number;
+  snapshotRefreshMinutes: number;
+  liquidityEventMinutes: number;
+  ohlcvMinutes: number;
+}
+
+const DEFAULT_CADENCE: SyncCadence = {
+  poolDiscoveryMinutes: 15,
+  snapshotRefreshMinutes: 120,
+  liquidityEventMinutes: 360,
+  ohlcvMinutes: OHLCV_REFRESH_INTERVAL_MINUTES,
+};
+
+function cadenceFromConfig(config?: ConfigService<AppEnvConfig, true>): SyncCadence {
+  if (!config) return DEFAULT_CADENCE;
+  return {
+    poolDiscoveryMinutes: config.get('POOL_DISCOVERY_INTERVAL_MINUTES', { infer: true }),
+    snapshotRefreshMinutes: config.get('SNAPSHOT_REFRESH_INTERVAL_MINUTES', { infer: true }),
+    liquidityEventMinutes: config.get('LIQUIDITY_EVENT_REFRESH_INTERVAL_MINUTES', { infer: true }),
+    ohlcvMinutes: OHLCV_REFRESH_INTERVAL_MINUTES,
+  };
+}
+
+function twoIntervals(minutes: number): number {
+  return Math.max(1, Math.round(minutes * 2));
+}
+
+/**
+ * Roll resource rows into the four feeds the product shows.
+ * A feed is unavailable with no successful run, stale when the newest success
+ * is older than its window, and fresh inside that window.
+ */
+export function buildSyncFreshness(
+  resources: SyncResourceStatusDto[],
+  cadence: SyncCadence,
+  now: Date,
+): SyncFreshnessRollup[] {
+  const feeds: Array<{
+    id: SyncFreshnessRollup['id'];
+    label: string;
+    match: (key: string) => boolean;
+    expectedWindowMinutes: number;
+  }> = [
+    {
+      id: 'poolDiscovery',
+      label: 'Pool synchronization',
+      match: (key) => key.startsWith('pool-discovery:'),
+      expectedWindowMinutes: twoIntervals(cadence.poolDiscoveryMinutes),
+    },
+    {
+      id: 'snapshots',
+      label: 'Snapshot refresh',
+      match: (key) => key.startsWith('snapshot-refresh:'),
+      expectedWindowMinutes: defaultFreshnessPolicy(cadence.snapshotRefreshMinutes).staleAfterMinutes,
+    },
+    {
+      id: 'liquidityEvents',
+      label: 'Liquidity events',
+      match: (key) => key.startsWith('pool-events:'),
+      expectedWindowMinutes: twoIntervals(cadence.liquidityEventMinutes),
+    },
+    {
+      id: 'ohlcv',
+      label: 'OHLCV',
+      match: (key) => key.startsWith('pool-ohlcv:') || key.startsWith('ohlcv-sync:'),
+      expectedWindowMinutes: twoIntervals(cadence.ohlcvMinutes),
+    },
+  ];
+
+  return feeds.map((feed) => {
+    const matched = resources.filter((resource) => feed.match(resource.resourceKey));
+    let latestMs = -1;
+    let lastSuccessfulAt: string | null = null;
+    let failedResources = 0;
+    let emptyResources = 0;
+    for (const resource of matched) {
+      if (resource.lastStatus === 'failed') failedResources += 1;
+      if (resource.isEmptyResult) emptyResources += 1;
+      if (!resource.lastSuccessfulAt) continue;
+      const ms = new Date(resource.lastSuccessfulAt).getTime();
+      if (Number.isNaN(ms) || ms <= latestMs) continue;
+      latestMs = ms;
+      lastSuccessfulAt = resource.lastSuccessfulAt;
+    }
+    const ageMinutes =
+      lastSuccessfulAt === null
+        ? null
+        : Number(Math.max(0, (now.getTime() - latestMs) / 60_000).toFixed(1));
+    const status: DataFreshnessStatus =
+      lastSuccessfulAt === null || ageMinutes === null
+        ? 'unavailable'
+        : ageMinutes > feed.expectedWindowMinutes
+          ? 'stale'
+          : 'fresh';
+    return {
+      id: feed.id,
+      label: feed.label,
+      status,
+      lastSuccessfulAt,
+      ageMinutes,
+      expectedWindowMinutes: feed.expectedWindowMinutes,
+      resourceCount: matched.length,
+      failedResources,
+      emptyResources,
+    };
+  });
+}
 
 export interface ActiveSyncHandle {
   resourceKey: string;
@@ -20,8 +137,16 @@ export interface ActiveSyncHandle {
 @Injectable()
 export class SyncTrackingService {
   private readonly logger = new Logger(SyncTrackingService.name);
+  private readonly cadence: SyncCadence;
 
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(ConfigService)
+    config?: ConfigService<AppEnvConfig, true>,
+  ) {
+    this.cadence = cadenceFromConfig(config);
+  }
 
   async startRun(resourceKey: string): Promise<ActiveSyncHandle> {
     const startedAt = new Date();
@@ -284,6 +409,7 @@ export class SyncTrackingService {
       totalApiRequestsLast24h: apiRequestsAgg._sum.apiRequests ?? 0,
       lastSuccessfulSyncAt:
         latestSuccessMs !== null ? new Date(latestSuccessMs).toISOString() : null,
+      freshness: buildSyncFreshness(resources, this.cadence, now),
       resources,
       asOf: now.toISOString(),
     };

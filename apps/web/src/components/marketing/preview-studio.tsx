@@ -36,7 +36,7 @@ export function PreviewStudio() {
       <div
         role="tablist"
         aria-label="Sample screens"
-        className="flex gap-1 overflow-x-auto border-b border-border"
+        className="inline-flex gap-1 overflow-x-auto rounded-full bg-surface p-1.5"
       >
         {TABS.map((item) => {
           const selected = tab === item.id;
@@ -48,10 +48,10 @@ export function PreviewStudio() {
               id={`tab-${item.id}`}
               aria-selected={selected}
               aria-controls={`panel-${item.id}`}
-              className={`h-10 shrink-0 border-b-2 px-3 text-[13px] font-medium ${
+              className={`h-9 shrink-0 rounded-full px-4 text-[13.5px] font-medium transition-all duration-200 ${
                 selected
-                  ? 'border-ink text-ink'
-                  : 'border-transparent text-muted hover:text-ink'
+                  ? 'bg-surface-raised text-ink shadow-card'
+                  : 'text-muted hover:text-ink'
               }`}
               onClick={() => setTab(item.id)}
             >
@@ -246,7 +246,7 @@ function SortButton({
 function ClassificationCard({ pool }: { pool: SamplePool | null }) {
   if (!pool) {
     return (
-      <aside className="rounded-xl border border-border bg-surface p-4 text-[13px] leading-6 text-muted">
+      <aside className="rounded-3xl bg-surface p-6 text-[13.5px] leading-6 text-muted">
         Select a sample row to see how the default gates treat it.
       </aside>
     );
@@ -296,9 +296,9 @@ function ClassificationCard({ pool }: { pool: SamplePool | null }) {
         : 'Too new for either age rate.';
 
   return (
-    <aside className="rounded-xl border border-border bg-surface p-4" aria-live="polite">
-      <p className="text-[11px] font-medium tracking-[0.06em] text-muted uppercase">
-        Why this status
+    <aside className="rounded-3xl bg-surface p-6" aria-live="polite">
+      <p className="text-[11px] font-semibold tracking-[0.06em] text-accent uppercase">
+        Why This Status
       </p>
       <h3 className="mt-2 text-[15px] font-medium text-ink">{pool.pair}</h3>
       <p className="mt-1 text-[13px] text-ink-secondary">

@@ -1,9 +1,11 @@
+'use client';
+
 import type { PoolDetailDto } from '@pooltrace/contracts';
 import { ExternalLink } from 'lucide-react';
-import Link from 'next/link';
 import { formatAgeDays, formatUtcTimestamp, solanaAccountExplorerUrl } from '../../lib/formatters';
 import { poolPairLabel } from '../../lib/pools';
 import { CopyButton } from '../ui/copy-button';
+import { PoolsLink } from './pools-link';
 import { Freshness } from '../ui/freshness';
 import { StatusBadge } from '../ui/status-badge';
 
@@ -12,9 +14,7 @@ export function PoolHeader({ pool }: { pool: PoolDetailDto }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <Link href="/app/pools" className="text-[12px] text-muted hover:text-ink">
-          Pools
-        </Link>
+        <PoolsLink className="text-[12px] text-muted hover:text-ink">Pools</PoolsLink>
         <div className="mt-2 flex flex-wrap items-center gap-2.5">
           <h1 className="text-[22px] font-medium tracking-[-0.02em] text-ink [unicode-bidi:isolate]">
             {poolPairLabel(pool)}
